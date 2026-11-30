@@ -1,6 +1,6 @@
 # FrequentZs setup and migration
 
-This ZIP contains the complete browser app with the 24-hour listening check, sourced frequency guide, desktop and tablet layout and themed option pickers, including the Journey editor, monochrome graphs, audio engine, built-in presets, app icons and offline files. It also includes the test suite and a GitHub Pages workflow. The `dist/` folder contains readable HTML, CSS and JavaScript and is ready to host. It needs no build, backend, API key or ChatGPT subscription.
+This ZIP contains the complete browser app with the live background Mixer, 24-hour listening check, sourced frequency guide, desktop and tablet layout and themed option pickers, including the Journey editor, monochrome graphs, audio engine, built-in presets, app icons and offline files. It also includes the test suite and a GitHub Pages workflow. The `dist/` folder contains readable HTML, CSS and JavaScript and is ready to host. It needs no build, backend, API key or ChatGPT subscription.
 
 ## 1. Back up your saved items before switching URLs
 
@@ -20,7 +20,7 @@ On macOS or Linux, use `python3` in place of `py`. Open `http://localhost:8080` 
 
 ## 3. Update your existing GitHub Pages site
 
-For the FrequentZs site already publishing from `main → /docs`, upload the included `docs` folder to the repository root and commit to `main`. GitHub should show `docs/index.html`, `docs/workspace.css`, `docs/sw.js` and `docs/studio-v2/listening-check.mjs`. Use the Pages output URL once the deployment finishes. The packaged `docs/` is a copy of `dist/` ready for this setup, so use `dist/` for development and copy it to `docs/` when preparing future branch-based uploads.
+For the FrequentZs site already publishing from `main → /docs`, upload the included `docs` folder to the repository root and commit to `main`. GitHub should show `docs/index.html`, `docs/workspace.css`, `docs/sw.js` and `docs/studio-v2/player.mjs` and `docs/studio-v2/audio-deck.mjs`. Use the Pages output URL once the deployment finishes. The packaged `docs/` is a copy of `dist/` ready for this setup, so use `dist/` for development and copy it to `docs/` when preparing future branch-based uploads.
 
 For a fresh repository or your own hosting, use the options below.
 

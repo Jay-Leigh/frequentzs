@@ -92,7 +92,6 @@
   #player .timer { font-size: clamp(2.6rem, 7vw, 4.7rem); }
   #playback-note { max-height: min(18vh, 6rem); overflow: auto; }
   .player-adjustments { display: block; grid-area: adjustments; min-width: 0; }
-  #player #background-level { margin-top: 0; padding-inline: .05rem; }
   #player .slider output { min-width: 2.5rem; }
   #journey-playback { grid-area: journey; margin: 0; min-width: 0; }
   #journey-playback h3 { margin: 0 0 .4rem; }

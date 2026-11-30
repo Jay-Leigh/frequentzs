@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CATALOGUE } from '../dist/studio-v2/catalogue.mjs';
-import { AudioDeck, voiceSegments } from '../dist/studio-v2/engine.mjs';
+import { AudioDeck, voiceSegments } from '../dist/studio-v2/audio-deck.mjs';
 import { pcm24, wavHeader } from '../dist/studio-v2/wav.mjs';
 import { compilePlayback, normalisePlayback, playbackMode, stageProgress } from '../dist/studio-v2/presets.mjs';
 import {

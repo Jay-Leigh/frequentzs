@@ -1,0 +1,880 @@
+import { JOURNEY_PRESETS } from './journey.mjs';
+import { beatSeries, frequencyReadout, journeyPlot } from './journey-ui.mjs';
+import { AudioDeck } from './audio-deck.mjs';
+import { prepareClips } from './audio-assets.mjs';
+import { CATALOGUE, FREQUENCY_FLOWS } from './catalogue.mjs';
+import { setupEditor } from './session-editor.mjs';
+import { setupScope } from './scope.mjs';
+import { attachIcons, icon, iconControl, modeNames } from './icons.mjs';
+import { openDialog, setupDialogs } from './dialogs.mjs';
+import { setChoice, setupChoices } from './choices.mjs';
+import { setupListeningCheck } from './listening-check.mjs';
+import {
+  compilePlayback, hasTones, isHeadphones, normalisePlayback,
+  playbackMode, playbackName, PRESETS, remainingText, savedBackgroundLevel, stageProgress,
+} from './presets.mjs';
+import { BACKGROUNDS, DEFAULT_GLIDE_SECONDS, loadSessions, sessionDuration } from './sessions.mjs';
+
+const $ = selector => document.querySelector(selector);
+const home = $('#home');
+const views = { home, library: $('#library'), editor: $('#editor'), tones: $('#tones') };
+const viewTitles = { home: '#home-title', library: '#library-title', editor: '#editor-title', tones: '#tone-title' };
+const player = $('#player');
+const mini = $('#mini-player');
+const journeyPanel = $('#journey-playback');
+const journeySeek = $('#journey-seek');
+const journeyGraph = journeyPlot($('#journey-player-plot'));
+let scrubbing = false;
+const miniToggle = $('#mini-toggle');
+const replay = $('#replay');
+const toggle = $('#toggle');
+const stop = $('#stop');
+const nextStage = $('#next-stage');
+const previousStage = $('#previous-stage');
+const stageLabel = $('#stage-progress');
+const stereo = $('#stereo');
+const fallback = $('#sound-fallback');
+const status = $('#status');
+const backgroundSound = $('#background-sound');
+const backgroundFile = new Option(BACKGROUNDS.file, 'file');
+const volume = $('#volume');
+const toneLevel = $('#tone-level');
+const voiceLevel = $('#voice-level');
+const seekButton = $('#seek');
+const queueSelect = $('#queue-session');
+const queueStatus = $('#queue-status');
+const queueClear = $('#queue-clear');
+const sleep = $('#sleep-timer');
+const tuningStatus = $('#tune-status');
+const homePicker = $('#home-picker');
+const homeSearch = $('#home-search');
+const librarySearch = $('#library-search');
+const libraryFilter = $('#library-filter');
+const settingKey = 'frequent-zs:v1';
+const historyKey = 'frequent-zs:history:v1';
+const durationInputs = new Map();
+const pinKey = 'frequent-zs:home:v1';
+
+const settings = readSettings();
+let output = settings.output === 'speakers' ? 'speakers' : 'headphones';
+let preferredLevel = savedBackgroundLevel(settings);
+let last = normalisePlayback(settings.last);
+let active = null;
+let check = 'idle';
+let request = 0;
+let timer = 0;
+let origin = null;
+let view = 'home';
+let homeMode = settings.homeMode === 'journey' ? 'journey' : 'session';
+let expanded = false;
+let pins = readPins();
+let queue = [];
+const deck = new AudioDeck(onEnded, onInterrupted);
+const scope = setupScope();
+const requireListeningCheck = setupListeningCheck($('#listening-check'));
+
+function readSettings() {
+  try {
+    return JSON.parse(localStorage.getItem(settingKey)) ?? {};
+  } catch {
+    return {};
+  }
+}
+
+function saveSettings() {
+  const durations = Object.fromEntries(Array.from(durationInputs, ([id, input]) => [id, Number(input.value)]));
+  try {
+    localStorage.setItem(settingKey, JSON.stringify({ version: 2, output, level: preferredLevel, last, durations, homeMode }));
+  } catch {
+    // The player is still usable when device storage is unavailable.
+  }
+}
+
+function announce(message) {
+  status.textContent = message;
+}
+
+function readPins() {
+  const journeys = JOURNEY_PRESETS.slice(0, 3).map(item => item.id);
+  try {
+    const saved = JSON.parse(localStorage.getItem(pinKey));
+    const list = Array.isArray(saved) ? [...saved, ...journeys] : saved?.items;
+    if (Array.isArray(list)) return [...new Set(list.filter(id => typeof id === 'string'))];
+  } catch { /* Use the built-in selection. */ }
+  return [...FREQUENCY_FLOWS.map((_, index) => 'flow-' + index), ...journeys];
+}
+
+function pinButton(id, title, description) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.dataset.pin = id;
+  button.dataset.pinTitle = title;
+  if (description) {
+    button.className = 'picker-row';
+    const name = document.createElement('span');
+    const meta = document.createElement('small');
+    const mark = document.createElement('span');
+    name.className = 'row-name';
+    meta.className = 'row-meta';
+    mark.className = 'picker-mark';
+    name.textContent = title;
+    meta.textContent = description;
+    button.append(name, meta, mark);
+  }
+  button.addEventListener('click', () => {
+    const pinned = pins.includes(id);
+    pins = pinned ? pins.filter(key => key !== id) : [...pins, id];
+    try { localStorage.setItem(pinKey, JSON.stringify({ items: pins })); } catch { /* Keep this visit's choice. */ }
+    renderHome();
+    if (!button.isConnected) $('#add-home').focus();
+    const message = title + (pinned ? ' removed from Home.' : ' added to Home.');
+    if (homePicker.open) $('#home-picker-status').textContent = message;
+    else announce(message);
+  });
+  paintPin(button);
+  return button;
+}
+
+function paintPin(button) {
+  const selected = pins.includes(button.dataset.pin);
+  const title = button.dataset.pinTitle;
+  button.setAttribute('aria-pressed', String(selected));
+  const glyph = selected ? button.closest('#sessions') ? 'remove' : 'apply' : 'create';
+  const label = (selected ? 'Remove ' : 'Add ') + title + (selected ? ' from Home' : ' to Home');
+  const mark = button.querySelector('.picker-mark');
+  if (mark) {
+    button.setAttribute('aria-label', label);
+    mark.replaceChildren(icon(glyph));
+  } else iconControl(button, glyph, label);
+}
+
+function readHistory() {
+  try {
+    const entries = JSON.parse(localStorage.getItem(historyKey));
+    return Array.isArray(entries) ? entries.filter(item => typeof item?.name === 'string'
+      && Number.isFinite(item.played) && Number.isFinite(item.time)).slice(0, 20) : [];
+  } catch {
+    return [];
+  }
+}
+
+function renderHistory() {
+  const entries = readHistory();
+  const format = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  $('#history-empty').hidden = entries.length > 0;
+  $('#listening-history').replaceChildren(...entries.map(item => {
+    const row = document.createElement('li');
+    row.textContent = item.name + ' · ' + remainingText(item.played) + ' · ' + format.format(item.time);
+    return row;
+  }));
+}
+
+function recordHistory(name, played) {
+  try {
+    localStorage.setItem(historyKey, JSON.stringify([{ name, played, time: Date.now() }, ...readHistory()].slice(0, 20)));
+  } catch { /* Local history is unavailable. */ }
+  renderHistory();
+}
+
+function activePosition() {
+  return active.state === 'playing' ? deck.position() : active.offset;
+}
+
+function countPlayback(position = deck.position()) {
+  if (active.runFrom === null) return;
+  active.heard += Math.max(0, position - active.runFrom);
+  active.runFrom = null;
+}
+
+function jumpTo(position) {
+  if (!active || active.state === 'starting' || !Number.isFinite(position) || position < 0 || position >= active.end) return false;
+  active.offset = position;
+  if (active.state === 'playing') {
+    countPlayback();
+    stopClock();
+    deck.stop();
+    void begin();
+  } else {
+    updateClock();
+    announce('Moved to ' + remainingText(position) + '.');
+  }
+  return true;
+}
+
+function jumpStage(direction) {
+  if (!active) return;
+  const stage = stageProgress(active.plan, activePosition());
+  const target = stage && active.plan.stages[stage.index + direction];
+  if (target) jumpTo(target.start);
+}
+
+function savedSessions() {
+  let local = [];
+  try { local = loadSessions(localStorage); } catch { /* Built-in sessions are still available. */ }
+  return local;
+}
+
+function sessionGroups() {
+  return [
+    ['My sessions', savedSessions()],
+    ['Frequency-flow plans', FREQUENCY_FLOWS.map((session, index) => ({ id: 'flow-' + index, session }))],
+    ['Built-in presets', CATALOGUE.map((session, index) => ({ id: 'builtin-' + index, session }))],
+    ['Built-in journeys', JOURNEY_PRESETS],
+  ];
+}
+
+function queueCandidates() {
+  return sessionGroups().flatMap(([, items]) => items);
+}
+
+function filterLibrary() {
+  const query = librarySearch.value.trim().toLocaleLowerCase();
+  const selected = libraryFilter.value;
+  let hasResults = false;
+  for (const section of document.querySelectorAll('[data-library-group]')) {
+    const group = section.dataset.libraryGroup;
+    const savedJourneys = selected === 'journey' && group === 'saved';
+    const included = selected === 'all' || selected === group || savedJourneys;
+    const items = [...section.querySelectorAll('[data-session-name]')];
+    for (const item of items) item.hidden = !item.dataset.sessionName.toLocaleLowerCase().includes(query)
+      || (savedJourneys && item.dataset.kind !== 'journey');
+    section.hidden = !included || ((!!query || savedJourneys) && items.every(item => item.hidden));
+    hasResults ||= !section.hidden;
+  }
+  $('#library-no-results').hidden = hasResults;
+}
+
+function renderHomePicker() {
+  const query = homeSearch.value.trim().toLocaleLowerCase();
+  const groups = sessionGroups().map(([title, items]) => [title, items.filter(({ session }) => !!session.journey === (homeMode === 'journey')).map(({ id, session }) => ({
+    id, name: session.name, detail: remainingText(sessionDuration(session)) + ' · ' + modeNames[session.mode],
+  }))]);
+  if (homeMode === 'session') groups.push(['Starter sessions', Array.from(PRESETS.values(), preset => ({
+    id: 'starter-' + preset.id, name: preset.name, detail: preset.durations.join(' / ') + ' min',
+  }))]);
+  const choices = $('#home-choices');
+  choices.replaceChildren();
+  for (const [title, items] of groups) {
+    const matching = items.filter(item => item.name.toLocaleLowerCase().includes(query));
+    if (!matching.length) continue;
+    const group = document.createElement('section');
+    const heading = document.createElement('h3');
+    heading.textContent = title;
+    group.append(heading, ...matching.map(item => pinButton(item.id, item.name, item.detail)));
+    choices.append(group);
+  }
+  if (!choices.children.length) {
+    const empty = document.createElement('p');
+    empty.className = 'hint';
+    empty.textContent = 'No matching sessions.';
+    choices.append(empty);
+  }
+}
+
+function renderQueue() {
+  queueStatus.textContent = queue.length ? 'Up next · ' + queue.map(item => item.session.name).join(' · ') : '';
+  queueClear.hidden = queue.length === 0;
+  $('#queue-add').disabled = !active || active.preview || !queueSelect.value || queue.length >= 10;
+}
+
+function fillQueue() {
+  queueSelect.replaceChildren(new Option('Choose a session', ''),
+    ...queueCandidates().map(item => new Option(item.session.name, item.id)));
+  renderQueue();
+}
+
+function displayOutput() {
+  for (const input of document.querySelectorAll('input[name="output"]')) {
+    input.checked = input.value === output;
+  }
+  for (const input of document.querySelectorAll('.session-output')) setChoice(input, output);
+  stereo.hidden = !isHeadphones(output);
+  stereo.disabled = !!active;
+  replay.hidden = !last;
+  if (last) {
+    const length = last.session ? remainingText(sessionDuration(last.session)) : last.minutes + ' min';
+    iconControl(replay, 'replay', 'Replay ' + playbackName(last) + ' · ' + length);
+  }
+}
+
+function renderView() {
+  const fullPlayer = !!active && expanded;
+  for (const [id, element] of Object.entries(views)) element.hidden = fullPlayer || id !== view;
+  player.hidden = !fullPlayer;
+  mini.hidden = !active || fullPlayer;
+  document.body.classList.toggle('has-mini-player', !mini.hidden);
+  displayOutput();
+}
+
+function go(next) {
+  stopCheck();
+  expanded = false;
+  view = next;
+  if (active) renderPlayer();
+  else renderView();
+  if (view === 'library') {
+    renderHistory();
+    filterLibrary();
+  }
+  announce('');
+  $(viewTitles[view]).focus();
+}
+
+function quickRow(id, session, preset, inLibrary = false) {
+  const row = document.createElement('article');
+  row.className = 'quick-session';
+  const name = session?.name ?? preset.name;
+  row.dataset.sessionName = name;
+  const title = document.createElement('span');
+  title.className = 'row-name';
+  title.textContent = name;
+  const type = document.createElement('small');
+  type.className = 'row-meta';
+  const mode = modeNames[session?.mode ?? (preset?.tones.length ? 'binaural' : 'ambience')];
+  type.textContent = session ? remainingText(sessionDuration(session)) + ' · ' + mode : mode;
+  const play = document.createElement('button');
+  play.type = 'button';
+  play.className = 'quick-play';
+  play.append(icon('play'), title, type);
+  play.setAttribute('aria-label', 'Play ' + name);
+  row.append(play);
+  let duration;
+  if (preset) {
+    duration = document.createElement('select');
+    duration.dataset.starter = preset.id;
+    duration.setAttribute('aria-label', name + ' duration');
+    for (const minutes of preset.durations) duration.add(new Option(minutes + ' min', minutes));
+    const saved = Number(durationInputs.get(preset.id)?.value ?? settings.durations?.[preset.id]);
+    duration.value = preset.durations.includes(saved) ? saved : preset.defaultMinutes;
+    if (inLibrary) durationInputs.set(preset.id, duration);
+    duration.addEventListener('change', () => {
+      for (const input of document.querySelectorAll('[data-starter]')) {
+        if (input.dataset.starter === preset.id) setChoice(input, duration.value);
+      }
+      saveSettings();
+    });
+    row.append(duration);
+  }
+  play.addEventListener('click', () => start({
+    ...(session ? { session } : { id: preset.id, minutes: Number(duration.value) }), output, level: preferredLevel,
+  }, play));
+  row.append(pinButton(id, name));
+  return row;
+}
+
+function renderHome() {
+  const choices = new Map(queueCandidates().map(item => [item.id, item.session]));
+  const rows = [];
+  for (const id of pins) {
+    const session = choices.get(id);
+    const preset = PRESETS.get(id.replace(/^starter-/, ''));
+    if ((session || preset) && !!session?.journey === (homeMode === 'journey')) rows.push(quickRow(id, session, preset));
+  }
+  $('#sessions').replaceChildren(...rows);
+  const journeys = homeMode === 'journey';
+  $('#mode-sessions').setAttribute('aria-pressed', String(!journeys));
+  $('#mode-journeys').setAttribute('aria-pressed', String(journeys));
+  iconControl($('#add-home'), 'create', journeys ? 'Add journeys to Home' : 'Add sessions to Home');
+  $('#home-empty').textContent = journeys ? 'Use + to add a journey.' : 'Use + to add a session.';
+  $('#home-empty').hidden = rows.length > 0;
+  for (const button of document.querySelectorAll('[data-pin]')) paintPin(button);
+}
+
+function updateClock() {
+  if (!active) return;
+  const position = active.state === 'playing' ? deck.position() : active.offset;
+  const label = remainingText(active.end - position);
+  if ($('#countdown').textContent !== label) $('#countdown').textContent = label;
+  if ($('#mini-time').textContent !== label) $('#mini-time').textContent = label;
+  if (active.plan.trajectory && expanded && !journeyPanel.hidden && !scrubbing) {
+    journeySeek.value = position;
+    $('#journey-current-time').textContent = remainingText(position);
+    journeyGraph.update(position);
+    frequencyReadout(journeyPanel, active.plan.trajectory, position, deck.tuningOffsets());
+  }
+  const stage = stageProgress(active.plan, position);
+  const hasStages = !!stage && stage.count > 1;
+  stageLabel.hidden = nextStage.hidden = previousStage.hidden = !hasStages;
+  seekButton.disabled = active.state === 'starting';
+  $('#sleep-status').textContent = active.end < active.plan.duration
+    ? 'Sleep timer · ' + label + ' left' : '';
+  if (!hasStages) return;
+  const name = active.plan.stages[stage.index].name;
+  const line = 'Stage ' + (stage.index + 1) + '/' + stage.count + (name ? ' · ' + name : '')
+    + ' · ' + remainingText(Math.min(stage.remaining, active.end - position));
+  if (stageLabel.textContent !== line) stageLabel.textContent = line;
+  nextStage.disabled = stage.nextStart === null || stage.nextStart >= active.end || active.state === 'starting';
+  previousStage.disabled = stage.index === 0 || active.state === 'starting';
+}
+
+function stopClock() {
+  clearInterval(timer);
+  timer = 0;
+}
+
+function renderPlayer() {
+  const { state, config, plan, preview } = active;
+  renderView();
+  const title = (preview ? 'Preview · ' : '') + playbackName(config);
+  $('#session-title').textContent = $('#mini-title').textContent = title;
+  $('#open-player').setAttribute('aria-label', 'Open player for ' + playbackName(config));
+  const mode = playbackMode(config);
+  journeyPanel.hidden = !plan.trajectory || mode === 'ambience';
+  if (!journeyPanel.hidden) {
+    journeySeek.max = active.end;
+    journeySeek.disabled = state === 'starting';
+    journeyGraph.set(beatSeries(plan.trajectory), plan.duration);
+  }
+  const background = plan.background === 'none' ? '' : BACKGROUNDS[plan.background];
+  const requiresStereo = config.session?.mode === 'binaural' || !config.session && config.id !== 'sound-only';
+  $('#mix-label').textContent = [mode === 'ambience' ? '' : modeNames[mode], background, plan.voice && 'Voice',
+    requiresStereo && mode === 'ambience' && 'Headphones for binaural'].filter(Boolean).join(' · ') || 'Background off';
+  const note = $('#playback-note');
+  note.textContent = config.session?.note ?? '';
+  note.hidden = !note.textContent;
+  toggle.disabled = state === 'starting';
+  miniToggle.disabled = toggle.disabled;
+  const showOutputChoices = state === 'interrupted' && mode === 'binaural';
+  const playing = state === 'playing';
+  const action = playing ? 'Pause' : showOutputChoices ? 'Resume with headphones' : 'Resume';
+  iconControl(toggle, playing ? 'pause' : 'play', action);
+  iconControl(miniToggle, playing ? 'pause' : 'play', showOutputChoices ? action : action + ' playback');
+  fallback.hidden = !showOutputChoices || (!background && !plan.voice);
+  backgroundFile.hidden = backgroundFile.disabled = !plan.ambience;
+  backgroundSound.disabled = state === 'starting';
+  setChoice(backgroundSound, plan.background);
+  volume.disabled = state === 'starting' || !background;
+  $('#tone-level-field').hidden = $('#tuning-fields').hidden = mode === 'ambience';
+  $('#voice-level-field').hidden = !plan.voice;
+  $('#tune-difference-field').hidden = mode === 'mono';
+  $('#apply-tuning').disabled = state !== 'playing';
+  toneLevel.value = config.toneLevel;
+  voiceLevel.value = config.voiceLevel;
+  volume.value = config.level;
+  $('#level-value').textContent = config.level + '%';
+  scope.update(playing && expanded ? deck.waveform() : null, state);
+  updateClock();
+  if (navigator.mediaSession) {
+    navigator.mediaSession.playbackState = state === 'playing' ? 'playing' : 'paused';
+  }
+}
+
+function stopCheck() {
+  if (check === 'idle') return;
+  request++;
+  check = 'idle';
+  deck.stop(true);
+  iconControl(stereo, 'sound', 'Check left and right');
+}
+
+function finishSession(message, focus = true, immediately = false, playQueued = false) {
+  const wasExpanded = expanded;
+  const usedMini = mini.contains(document.activeElement);
+  request++;
+  stopClock();
+  if (active) {
+    countPlayback();
+    if (!active.preview && active.heard >= 1) recordHistory(playbackName(active.config), active.heard);
+  }
+  deck.stop(immediately);
+  active = null;
+  scrubbing = false;
+  expanded = false;
+  for (const dialog of player.querySelectorAll('dialog[open]')) dialog.close();
+  scope.update(null);
+  renderView();
+  if (navigator.mediaSession) {
+    navigator.mediaSession.playbackState = 'none';
+    navigator.mediaSession.metadata = null;
+  }
+  announce(message);
+  const previous = origin;
+  if (focus && (wasExpanded || usedMini)) {
+    if (wasExpanded && previous?.isConnected && previous.getClientRects().length) previous.focus();
+    else $(viewTitles[view]).focus();
+  }
+  origin = null;
+  if (playQueued && queue.length && requireListeningCheck()) {
+    start(queue.shift(), previous, false, true, wasExpanded);
+  } else {
+    queue = [];
+    renderQueue();
+  }
+}
+
+function onEnded(kind) {
+  if (kind === 'check') {
+    check = 'idle';
+    iconControl(stereo, 'sound', 'Check left and right');
+    announce('Check finished.');
+  } else if (active?.state === 'playing') {
+    countPlayback(active.end);
+    const sleepStopped = active.end < active.plan.duration;
+    finishSession(active.preview ? 'Preview finished.' : sleepStopped ? 'Sleep timer finished.' : 'Session finished.',
+      true, false, !active.preview && !sleepStopped);
+  }
+}
+
+function onInterrupted(message = 'Audio was interrupted. Resume when you’re ready.') {
+  if (check !== 'idle') {
+    stopCheck();
+    announce('The stereo check was interrupted.');
+  }
+  if (active?.state === 'playing') {
+    pause(message, true);
+  } else if (active) {
+    request++;
+    active.state = 'interrupted';
+    deck.stop(true);
+    renderPlayer();
+    announce(message);
+  }
+}
+
+function pause(message = 'Paused.', interrupted = false) {
+  if (active?.state !== 'playing') return;
+  if (deck.timeUntilEnd() <= 0) {
+    finishSession('Session finished.');
+    return;
+  }
+  active.offset = deck.position();
+  countPlayback();
+  active.state = interrupted ? 'interrupted' : 'paused';
+  deck.stop(interrupted);
+  stopClock();
+  renderPlayer();
+  announce(message);
+}
+
+async function unlockAudio() {
+  let timeout;
+  try {
+    await Promise.race([
+      deck.unlock(),
+      new Promise((_, reject) => {
+        timeout = setTimeout(() => reject(Error('Audio did not start. Check your output and try again.')), 5000);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+async function begin() {
+  const currentRequest = ++request;
+  active.state = 'starting';
+  renderPlayer();
+  announce('Starting audio…');
+  try {
+    await unlockAudio();
+    if (currentRequest !== request) {
+      if (active?.state !== 'starting' && check === 'idle') deck.idle();
+      return;
+    }
+    const session = active;
+    session.clips ??= await prepareClips(deck.context, session.plan);
+    if (currentRequest !== request) return;
+    const plan = session.end === session.plan.duration ? session.plan : {
+      ...session.plan, duration: session.end, fadeStart: Math.min(session.plan.fadeStart, session.end - 2),
+    };
+    deck.play(session.config, plan, session.offset, session.clips);
+    active.runFrom = active.offset;
+    active.state = 'playing';
+    const name = playbackName(active.config);
+    if (!active.preview) {
+      last = { ...active.config };
+      preferredLevel = last.level;
+      saveSettings();
+    }
+    if (navigator.mediaSession && 'MediaMetadata' in window) {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: name,
+        artist: 'FrequentZs',
+      });
+    }
+    renderPlayer();
+    announce((active.preview ? 'Previewing ' : 'Playing ') + name + '.');
+    timer = setInterval(updateClock, 250);
+  } catch (error) {
+    if (currentRequest !== request) return;
+    if (active.offset > 0) {
+      active.state = 'interrupted';
+      deck.stop(true);
+      renderPlayer();
+      announce(error.message?.startsWith('Audio ') ? error.message : 'Audio could not resume. Check your output and try again.');
+    } else {
+      const message = error.message?.startsWith('Audio ') || error.message?.startsWith('This browser')
+        ? error.message : 'Audio could not start. Try again.';
+      finishSession(message);
+    }
+  }
+}
+
+function start(candidate, source, preview = false, fromQueue = false, showPlayer = true) {
+  if (!fromQueue && !requireListeningCheck()) return;
+  const config = normalisePlayback(candidate);
+  if (!config) return;
+  let plan = compilePlayback(config);
+  if (!hasTones(config) && plan.background === 'none' && !plan.voice) {
+    if (preview) throw Error('Choose Headphones to preview a binaural session with no background sound.');
+    announce('Choose Headphones to play this session.');
+    return;
+  }
+  if (preview) {
+    const duration = Math.min(12, plan.duration);
+    plan = { ...plan, duration, fadeStart: duration - 0.7, stages: plan.stages.filter(stage => stage.start < duration) };
+  }
+  if (active) finishSession('', false, true);
+  stopCheck();
+  if (!fromQueue) queue = [];
+  origin = source;
+  expanded = showPlayer;
+  config.toneLevel = 100;
+  config.voiceLevel = 70;
+  active = { config, offset: 0, end: plan.duration, plan, preview, state: 'starting', heard: 0, runFrom: null };
+  setChoice(sleep, '0');
+  $('#seek-time').value = '';
+  $('#tune-centre').value = $('#tune-difference').value = '0';
+  tuningStatus.textContent = '';
+  fillQueue();
+  void begin();
+  if (expanded) $('#player-back').focus();
+}
+
+async function toggleCheck() {
+  if (check !== 'idle') {
+    stopCheck();
+    announce('Stereo check stopped.');
+    return;
+  }
+  if (!requireListeningCheck()) return;
+
+  const currentRequest = ++request;
+  check = 'starting';
+  iconControl(stereo, 'stop', 'Stop stereo check');
+  announce('Starting stereo check…');
+  try {
+    await unlockAudio();
+    if (currentRequest !== request) {
+      if (active?.state !== 'starting' && check === 'idle') deck.idle();
+      return;
+    }
+    deck.checkStereo();
+    check = 'playing';
+    announce('Listen for a tone on the left, then on the right.');
+  } catch {
+    if (currentRequest !== request) return;
+    stopCheck();
+    announce('The stereo check could not start.');
+  }
+}
+
+attachIcons();
+setupDialogs();
+$('#open-player').prepend(icon('expand'));
+$('#starter-list').replaceChildren(...Array.from(PRESETS.values(), preset => quickRow('starter-' + preset.id, null, preset, true)));
+renderHome();
+displayOutput();
+setupEditor({
+  go, announce, pinButton, onSaved: () => {
+    renderHome();
+    filterLibrary();
+    if (homePicker.open) renderHomePicker();
+  },
+  play: (session, source, preview) => start({ session, output, level: preferredLevel }, source, preview),
+});
+backgroundSound.replaceChildren(new Option(BACKGROUNDS.none, 'none'), ...Object.entries(BACKGROUNDS)
+  .filter(([key]) => key !== 'none' && key !== 'file')
+  .map(([key, label]) => new Option(label, key)), backgroundFile);
+setupChoices();
+for (const [id, next] of [['#mode-sessions', 'session'], ['#mode-journeys', 'journey']]) {
+  $(id).addEventListener('click', () => {
+    homeMode = next;
+    saveSettings();
+    renderHome();
+  });
+}
+$('#browse').addEventListener('click', () => {
+  setChoice(libraryFilter, homeMode === 'journey' ? 'journey' : 'all');
+  go('library');
+});
+journeySeek.addEventListener('input', () => {
+  if (!active?.plan.trajectory) return;
+  scrubbing = true;
+  const position = Number(journeySeek.value);
+  journeyGraph.update(position);
+  $('#journey-current-time').textContent = remainingText(position);
+  frequencyReadout(journeyPanel, active.plan.trajectory, position, deck.tuningOffsets());
+});
+journeySeek.addEventListener('change', () => {
+  scrubbing = false;
+  if (active) jumpTo(Math.min(Number(journeySeek.value), active.end - .01));
+});
+journeySeek.addEventListener('pointercancel', () => { scrubbing = false; updateClock(); });
+$('#add-home').addEventListener('click', () => {
+  homeSearch.value = '';
+  $('#home-picker-status').textContent = '';
+  renderHomePicker();
+  openDialog(homePicker);
+});
+$('#add-home').setAttribute('aria-haspopup', 'dialog');
+homeSearch.addEventListener('input', renderHomePicker);
+librarySearch.addEventListener('input', filterLibrary);
+libraryFilter.addEventListener('change', filterLibrary);
+$('#library-back').addEventListener('click', () => go('home'));
+$('#player-back').addEventListener('click', () => {
+  expanded = false;
+  renderPlayer();
+  $('#open-player').focus();
+});
+$('#open-player').addEventListener('click', () => {
+  if (!active) return;
+  expanded = true;
+  renderPlayer();
+  $('#player-back').focus();
+});
+window.addEventListener('storage', event => {
+  if (event.key !== pinKey) return;
+  pins = readPins();
+  renderHome();
+});
+for (const input of document.querySelectorAll('input[name="output"], .session-output')) {
+  input.addEventListener('change', () => {
+    stopCheck();
+    output = input.value;
+    announce('');
+    displayOutput();
+    saveSettings();
+  });
+}
+replay.addEventListener('click', () => start({ ...last, output, level: preferredLevel }, replay));
+stereo.addEventListener('click', () => void toggleCheck());
+for (const button of [toggle, miniToggle]) {
+  button.addEventListener('click', () => {
+    if (active?.state === 'playing') pause();
+    else if (active && active.state !== 'starting' && requireListeningCheck()) void begin();
+  });
+}
+for (const button of [stop, $('#mini-stop')]) {
+  button.addEventListener('click', () => finishSession(active?.preview ? 'Preview stopped.' : 'Session stopped.'));
+}
+nextStage.addEventListener('click', () => jumpStage(1));
+previousStage.addEventListener('click', () => jumpStage(-1));
+seekButton.addEventListener('click', () => {
+  const text = $('#seek-time').value.trim();
+  const clock = /^(\d+):([0-5]\d)$/.exec(text);
+  const position = clock ? Number(clock[1]) * 60 + Number(clock[2]) : /^\d+$/.test(text) ? Number(text) : NaN;
+  if (!jumpTo(position)) announce('Enter a time within playback, such as 5:30.');
+});
+sleep.addEventListener('change', () => {
+  if (!active || active.state === 'starting') return;
+  const position = activePosition();
+  active.end = sleep.value === '0' ? active.plan.duration : Math.min(active.plan.duration, position + Number(sleep.value) * 60);
+  jumpTo(position);
+});
+$('#queue-add').addEventListener('click', () => {
+  const selected = queueCandidates().find(item => item.id === queueSelect.value);
+  if (!selected || queue.length >= 10) return;
+  queue.push({ session: selected.session, output, level: preferredLevel });
+  renderQueue();
+});
+queueSelect.addEventListener('change', renderQueue);
+queueClear.addEventListener('click', () => {
+  queue = [];
+  renderQueue();
+});
+for (const control of [toneLevel, voiceLevel]) {
+  control.addEventListener('input', () => {
+    if (!active) return;
+    active.config.toneLevel = Number(toneLevel.value);
+    active.config.voiceLevel = Number(voiceLevel.value);
+    deck.setMixer(active.config.toneLevel, active.config.voiceLevel);
+  });
+}
+$('#apply-tuning').addEventListener('click', () => {
+  if (active?.state !== 'playing') return;
+  const shiftCentre = $('#tune-centre').valueAsNumber;
+  const shiftDifference = $('#tune-difference').valueAsNumber;
+  try {
+    deck.setTuning({ ...active.config, shiftCentre, shiftDifference }, active.plan);
+    Object.assign(active.config, { shiftCentre, shiftDifference });
+    tuningStatus.textContent = 'Applied · ' + DEFAULT_GLIDE_SECONDS + ' s glide';
+  } catch (error) {
+    tuningStatus.textContent = error.message;
+  }
+});
+fallback.addEventListener('click', () => {
+  if (!active || !requireListeningCheck()) return;
+  active.config.output = 'speakers';
+  void begin();
+  stop.focus();
+});
+backgroundSound.addEventListener('change', () => {
+  if (!active || active.state === 'starting') return;
+  const sound = backgroundSound.value;
+  if (active.state === 'playing' && !deck.setBackground(sound)) {
+    setChoice(backgroundSound, active.plan.background);
+    return;
+  }
+  active.plan.background = sound;
+  renderPlayer();
+});
+volume.addEventListener('input', () => {
+  if (!active) return;
+  active.config.level = Number(volume.value);
+  $('#level-value').textContent = active.config.level + '%';
+  deck.setLevel(active.config.level);
+  if (!active.preview && last) {
+    preferredLevel = active.config.level;
+    last.level = preferredLevel;
+    saveSettings();
+  }
+});
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || document.querySelector('dialog[open]') || (!expanded && event.target.matches?.('input, textarea, select'))) return;
+  if (active) finishSession('Session stopped.');
+  else if (check !== 'idle') {
+    stopCheck();
+    announce('Stereo check stopped.');
+  }
+});
+document.addEventListener('visibilitychange', updateClock);
+window.addEventListener('pagehide', () => {
+  if (active) finishSession('Session stopped.', false, true);
+  stopCheck();
+});
+window.addEventListener('pageshow', event => {
+  if (event.persisted) requireListeningCheck();
+});
+navigator.mediaDevices?.addEventListener('devicechange', () => {
+  if (check !== 'idle' || (active && isHeadphones(active.config.output))) {
+    onInterrupted('Audio device changed. Check your output before resuming.');
+  }
+});
+navigator.audioSession?.addEventListener('statechange', () => {
+  if (navigator.audioSession.state === 'interrupted') onInterrupted();
+});
+
+if (navigator.mediaSession) {
+  const handlers = {
+    pause: () => pause(),
+    play: () => {
+      if (active && ['paused', 'interrupted'].includes(active.state) && requireListeningCheck()) void begin();
+    },
+    stop: () => {
+      if (active) finishSession('Session stopped.');
+    },
+  };
+  for (const [action, handler] of Object.entries(handlers)) {
+    try { navigator.mediaSession.setActionHandler(action, handler); } catch { /* Optional OS controls. */ }
+  }
+}
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').then(() => navigator.serviceWorker.ready).then(() => {
+    $('#offline-status').hidden = false;
+  }).catch(() => {});
+}
+
+requireListeningCheck();
+

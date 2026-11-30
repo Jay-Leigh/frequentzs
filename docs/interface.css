@@ -196,7 +196,7 @@ details[open] > summary { color: var(--text); }
 .playback-actions { justify-content: center; margin: .65rem 0 0; }
 .playback-actions .icon-button { min-width: 2.75rem; }
 .playback-actions #toggle { width: 3.4rem; }
-#background-level { margin-top: .7rem; padding: .1rem .7rem; }
+#background-level { margin-top: .65rem; padding: 0; }
 #background-level legend { font-size: .85rem; }
 .player-tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); align-items: start; gap: .55rem; margin-top: .65rem; }
 .player-tools :is(#playback-tools, #mixer), #scope { margin: 0; padding: .3rem .65rem; border: 0; border-radius: .75rem; }

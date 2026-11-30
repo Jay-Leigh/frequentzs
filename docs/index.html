@@ -16,7 +16,7 @@
   <link rel="stylesheet" href="./journeys.css">
   <link rel="stylesheet" href="./workspace.css">
   <link rel="stylesheet" href="./listening.css">
-  <script type="module" src="./studio-v2/app.mjs"></script>
+  <script type="module" src="./studio-v2/player.mjs"></script>
   <title>FrequentZs</title>
 </head>
 <body>
@@ -366,13 +366,6 @@
       </section>
       <div class="player-adjustments">
         <button id="sound-fallback" type="button" hidden>Resume with sound only</button>
-        <fieldset id="background-level" class="level">
-          <legend>Background sound</legend>
-          <label class="slider" for="volume">
-            <input id="volume" type="range" min="0" max="100" step="1" value="15" aria-label="Background sound level">
-            <output id="level-value" for="volume" aria-hidden="true">15%</output>
-          </label>
-        </fieldset>
         <div class="action-strip" aria-label="Player tools">
           <button type="button" data-dialog="playback-tools">Playback options</button>
           <button type="button" id="open-mixer" data-dialog="mixer">Mixer</button>
@@ -409,6 +402,14 @@
       <dialog class="overlay" id="mixer" aria-labelledby="mixer-title">
         <div class="overlay-header"><h3 id="mixer-title">Mixer</h3><button type="button" data-close-dialog data-icon="remove">Close mixer</button></div>
         <div class="overlay-body">
+          <label class="field">Background sound <select id="background-sound"></select></label>
+          <fieldset id="background-level" class="level">
+            <legend>Background volume</legend>
+            <label class="slider" for="volume">
+              <input id="volume" type="range" min="0" max="100" step="1" value="15" aria-label="Background volume">
+              <output id="level-value" for="volume" aria-hidden="true">15%</output>
+            </label>
+          </fieldset>
           <label id="tone-level-field" class="field">Tone level
             <input id="tone-level" type="range" min="0" max="100" value="100">
           </label>

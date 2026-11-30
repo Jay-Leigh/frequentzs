@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { AudioDeck } from '../dist/studio-v2/engine.mjs';
+import { AudioDeck } from '../dist/studio-v2/audio-deck.mjs';
 import { compileJourney, JOURNEY_PRESETS, journeyToStages, stagesToJourney, trackValue, trajectoryPhase, validateJourney } from '../dist/studio-v2/journey.mjs';
 import { parseSession, serialiseSession, sessionDuration } from '../dist/studio-v2/sessions.mjs';
 import { compilePlayback, normalisePlayback } from '../dist/studio-v2/presets.mjs';

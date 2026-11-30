@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { FREQUENCY_FLOWS, REFERENCE_TONES } from '../dist/studio-v2/catalogue.mjs';
-import { phaseCycles } from '../dist/studio-v2/engine.mjs';
+import { phaseCycles } from '../dist/studio-v2/audio-deck.mjs';
 import { parseStageTable, stageTableCsv } from '../dist/studio-v2/stage-table.mjs';
 import { sessionDuration, validateSession } from '../dist/studio-v2/sessions.mjs';
 import { wavHeader } from '../dist/studio-v2/wav.mjs';

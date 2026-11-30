@@ -18,7 +18,7 @@ Open http://localhost:8080. Service workers and offline caching require localhos
 - Headphones are the first-use default. The app remembers the selected output in this browser. The stereo check plays left and then right.
 - Confirm a safe place to listen on entry. The browser remembers confirmation for 24 hours. After expiry, the next start or resume asks again. The quick guide links to a sourced overview of binaural beats, harmony and EEG bands.
 - Pick the duration before starting. Shorter starter durations scale the stage boundaries. Built-in tone stages glide over five seconds and starter playback ends with a ten-second fade.
-- Background sound defaults to 15%. The volume control moves in one-percentage-point steps.
+- Choose a background sound in the Mixer, then adjust its volume. It starts at 15% and moves in one-percentage-point steps. Background changes affect current playback and keep its position. The original session keeps its saved mix.
 - The audio clock controls playback, pause, resume and the endpoint. The visible countdown follows that clock. Stop and Escape stop playback.
 - Back from playback opens the mini-player, so playback can continue while browsing, editing or creating tones.
 - Replay uses the saved session and duration with the currently selected output and background level. Opening or reloading the app waits for a Play action.

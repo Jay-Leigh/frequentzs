@@ -1,5 +1,5 @@
 import { prepareClips } from './audio-assets.mjs';
-import { AudioDeck } from './engine.mjs';
+import { AudioDeck } from './audio-deck.mjs';
 import { compilePlayback, normalisePlayback } from './presets.mjs';
 
 export const MAX_WAV_SECONDS = 120;
