@@ -1,0 +1,30 @@
+.editor-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .55rem 1rem;
+  margin-block: .85rem .6rem;
+}
+.editor-toolbar :is(.editor-modes, .action-strip) { margin: 0; }
+.main-playback-actions { display: flex; align-items: center; gap: .35rem; }
+
+.listening-check-body :is(p, ul) { margin: 0 0 .7rem; line-height: 1.45; }
+.listening-check-body ul { padding-inline-start: 1.25rem; }
+.listening-check-body li + li { margin-top: .3rem; }
+.listening-check-body .primary { width: 100%; }
+.listening-check-body .hint { text-align: center; margin-top: .5rem; }
+
+.listening-article { line-height: 1.5; }
+.listening-article h3 { margin: 0 0 .38rem; }
+.listening-article section + section { margin-top: 1.2rem; }
+.listening-article p + p { margin-top: .5rem; }
+.guide-sources { font-size: .82rem; color: var(--muted); }
+.guide-sources a { color: var(--muted); text-underline-offset: .15rem; }
+.eeg-bands { width: 100%; border-collapse: collapse; margin-block: .6rem; text-align: start; font-size: .85rem; }
+.eeg-bands :is(td, th) { padding: .45rem .35rem; border-bottom: 1px solid var(--hover); text-align: start; vertical-align: top; }
+.eeg-bands td:nth-child(2) { white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+@media (min-width: 37rem) {
+  #listening-guide { width: min(calc(100% - 2rem), 43rem); }
+}

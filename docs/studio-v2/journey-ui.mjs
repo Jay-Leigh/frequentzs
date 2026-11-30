@@ -1,6 +1,7 @@
 import { compileJourney, CURVES, journeyTracks, MAX_POINTS, MIX_TRACKS, trackValue, validateJourney } from './journey.mjs';
 import { remainingText } from './presets.mjs';
 import { eegBand } from './sessions.mjs';
+import { setChoice } from './choices.mjs';
 
 const BANDS = [[0, 4, 'Delta'], [4, 8, 'Theta'], [8, 13, 'Alpha'], [13, 30, 'Beta'], [30, 100, 'Gamma']];
 const round = value => Math.round(value * 100) / 100;
@@ -266,7 +267,7 @@ export function setupJourneyEditor(root) {
         return { time, value: round(key === 'left' ? l : key === 'right' ? r : key === 'centre' ? (l + r) / 2 : r - l), curve: 'linear' };
       });
     } catch {
-      input.value = draft.input;
+      setChoice(input, draft.input);
       $('#journey-validation').textContent = 'Fix the current track before changing frequency input.';
       return;
     }
@@ -340,7 +341,7 @@ export function setupJourneyEditor(root) {
       root.hidden = !journey;
       if (!journey) return;
       draft = structuredClone(journey);
-      input.value = draft.input;
+      setChoice(input, draft.input);
       minute.value = Math.floor(draft.duration / 60);
       second.value = draft.duration % 60;
       scrub.max = draft.duration;

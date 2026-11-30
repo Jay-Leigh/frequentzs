@@ -1,6 +1,6 @@
 # FrequentZs setup and migration
 
-This ZIP contains the complete browser app from ChatGPT Sites version 12, including the Journey editor, monochrome graphs, audio engine, built-in presets, app icons and offline files. It also includes the test suite and a GitHub Pages workflow. The `dist/` folder contains readable HTML, CSS and JavaScript and is ready to host. It needs no build, backend, API key or ChatGPT subscription.
+This ZIP contains the complete browser app with the 24-hour listening check, sourced frequency guide, desktop and tablet layout and themed option pickers, including the Journey editor, monochrome graphs, audio engine, built-in presets, app icons and offline files. It also includes the test suite and a GitHub Pages workflow. The `dist/` folder contains readable HTML, CSS and JavaScript and is ready to host. It needs no build, backend, API key or ChatGPT subscription.
 
 ## 1. Back up your saved items before switching URLs
 
@@ -18,7 +18,11 @@ py -m http.server 8080 --bind 127.0.0.1 --directory dist
 
 On macOS or Linux, use `python3` in place of `py`. Open `http://localhost:8080` in Chrome, Edge or Safari. Use the local HTTP server so JavaScript modules and the service worker can load. To run the automated suite, install a supported Node.js LTS version and run `node --test` from the same folder.
 
-## 3. Keep it live on GitHub Pages
+## 3. Update your existing GitHub Pages site
+
+For the FrequentZs site already publishing from `main → /docs`, upload the included `docs` folder to the repository root and commit to `main`. GitHub should show `docs/index.html`, `docs/workspace.css`, `docs/sw.js` and `docs/studio-v2/listening-check.mjs`. Use the Pages output URL once the deployment finishes. The packaged `docs/` is a copy of `dist/` ready for this setup, so use `dist/` for development and copy it to `docs/` when preparing future branch-based uploads.
+
+For a fresh repository or your own hosting, use the options below.
 
 Create a separate repository called `frequentzs` in your GitHub account. On GitHub Free, this requires a public repository and publishes the app publicly. Your existing website can keep its own repository, settings and address. The usual address for this second project is `https://YOUR-USERNAME.github.io/frequentzs/`. Use the URL reported by GitHub once deployed, especially if you already use a custom domain. For another static host, use `dist/` as the publish folder on HTTPS and leave the build command empty.
 

@@ -15,7 +15,8 @@ Open http://localhost:8080. Service workers and offline caching require localhos
 
 ## Playback decisions
 
-- Speakers are the first-use default. Headphones enable stereo tones in Wind down and Focus. The stereo check plays left and then right.
+- Headphones are the first-use default. The app remembers the selected output in this browser. The stereo check plays left and then right.
+- Confirm a safe place to listen on entry. The browser remembers confirmation for 24 hours. After expiry, the next start or resume asks again. The quick guide links to a sourced overview of binaural beats, harmony and EEG bands.
 - Pick the duration before starting. Shorter starter durations scale the stage boundaries. Built-in tone stages glide over five seconds and starter playback ends with a ten-second fade.
 - Background sound defaults to 15%. The volume control moves in one-percentage-point steps.
 - The audio clock controls playback, pause, resume and the endpoint. The visible countdown follows that clock. Stop and Escape stop playback.

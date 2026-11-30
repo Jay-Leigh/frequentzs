@@ -1,0 +1,120 @@
+.home-controls, .library-controls, .player-adjustments { display: contents; }
+
+.choice-trigger {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .65rem;
+  min-width: 0;
+  min-height: 2.75rem;
+  text-align: start;
+}
+.choice-trigger > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.choice-trigger::after {
+  content: '';
+  width: .4rem;
+  height: .4rem;
+  flex: none;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-.12rem) rotate(45deg);
+}
+.field > .choice-trigger { width: 100%; }
+.tone-controls > .choice-trigger { flex: 1 1 12rem; }
+.journey-point > .choice-trigger { padding-inline: .5rem; }
+.quick-session .choice-trigger { padding-inline: .45rem; font-size: .82rem; }
+.library-filters .choice-trigger { max-width: 9rem; }
+#choice-options { display: grid; gap: .3rem; }
+#choice-options h3 { margin: .55rem 0 .05rem; color: var(--muted); font-size: .82rem; }
+#choice-options button { display: flex; align-items: center; justify-content: space-between; gap: .65rem; text-align: start; overflow-wrap: anywhere; }
+#choice-options button[aria-pressed='true'] { background: var(--hover); }
+#confirm-dialog .action-strip { justify-content: flex-end; }
+@media (max-width: 25rem) {
+  .library-filters .choice-trigger { max-width: 7.4rem; }
+  .quick-session .choice-trigger { max-width: 5rem; }
+}
+
+@media (min-width: 46rem) and (min-height: 30rem) {
+  main {
+    --workspace-width: 77rem;
+    --workspace-gutter: clamp(1.3rem, 3.5vw, 3rem);
+    width: min(100%, calc(var(--workspace-width) + 2 * var(--workspace-gutter)));
+    min-height: 100dvh;
+    padding: clamp(.7rem, 2.2vh, 1.45rem) var(--workspace-gutter);
+  }
+  .app-header { padding-bottom: 0; margin-bottom: clamp(.4rem, 1.4vh, .9rem); }
+  .app-header .brand img { width: 2.65rem; height: 2.65rem; }
+  .view-header { margin-bottom: .55rem; }
+  main:has(> :is(#home, #library):not([hidden])) { display: flex; flex-direction: column; height: 100dvh; }
+  :is(#home, #library) { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+  .home-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .45rem 1rem; }
+  .home-controls .listen-modes { margin-bottom: 0; }
+  .quick-header { margin-top: .75rem; }
+  #sessions {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+    align-content: start;
+    gap: .55rem;
+  }
+  #sessions, .library-results { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: .22rem .22rem .4rem; }
+  .quick-play { flex-wrap: wrap; }
+  .library-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .75rem; margin-bottom: .45rem; }
+  .library-controls .action-strip { margin: 0; }
+  .library-filters { grid-template-columns: minmax(0, 1fr) minmax(8.5rem, .28fr); }
+  .library-filters .choice-trigger { max-width: none; }
+  .library-results { container-type: inline-size; }
+  #library [data-library-group] h3 { margin-top: .35rem; }
+  .library-results [data-library-group] > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .3rem .5rem; }
+  @container (min-width: 55rem) {
+    .library-results [data-library-group] > div { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  .library-item, #starter-list .quick-session { padding: .15rem .28rem; background: var(--surface); border-radius: .65rem; }
+  .library-row .tool-row { gap: 0; }
+  .library-row .icon-button, #starter-list .icon-button { width: 2.35rem; min-width: 2.35rem; min-height: 2.55rem; }
+  .library-row .icon { width: 1.12rem; }
+  .library-detail-link, #starter-list .quick-play { min-height: 2.65rem; }
+  .library-name { gap: .12rem .45rem; }
+  .library-row .row-name { font-size: .89rem; }
+
+  #player {
+    display: grid;
+    grid-template-columns: minmax(13.5rem, .72fr) minmax(0, 1.6fr);
+    grid-template-areas: 'title title' 'transport journey' 'adjustments journey' 'adjustments waveforms';
+    grid-template-rows: auto auto auto 1fr;
+    gap: clamp(.45rem, 1.45vh, 1rem) clamp(.85rem, 2vw, 1.6rem);
+    align-items: start;
+  }
+  #player:has(#journey-playback[hidden]) {
+    grid-template-areas: 'title title' 'transport waveforms' 'adjustments waveforms';
+    grid-template-rows: auto auto 1fr;
+  }
+  #player > .view-header { grid-area: title; margin: 0; }
+  #player > .player-transport { grid-area: transport; padding: clamp(.75rem, 2.6vh, 1.6rem) .65rem; }
+  #player .timer { font-size: clamp(2.6rem, 7vw, 4.7rem); }
+  #playback-note { max-height: min(18vh, 6rem); overflow: auto; }
+  .player-adjustments { display: block; grid-area: adjustments; min-width: 0; }
+  #player #background-level { margin-top: 0; padding-inline: .05rem; }
+  #player .slider output { min-width: 2.5rem; }
+  #journey-playback { grid-area: journey; margin: 0; min-width: 0; }
+  #journey-playback h3 { margin: 0 0 .4rem; }
+  #journey-player-plot { height: clamp(6.5rem, 23dvh, 19rem); margin-block: .38rem; }
+  #player #scope { grid-area: waveforms; margin: 0; padding: 0; min-width: 0; }
+  #player #scope > summary { min-height: 2.35rem; padding: .45rem 0; }
+  #player #scope[open] > summary { padding-inline-end: 12.5rem; }
+  #player .scope-controls { position: absolute; inset: 0 0 auto auto; max-width: none; margin: 0; }
+  #scope .scope-controls .field { grid-template-columns: auto 7rem; justify-content: start; align-items: center; gap: .55rem; }
+  #scope .choice-trigger { min-height: 2.2rem; padding-block: .3rem; }
+  #scope-traces { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: .65rem; }
+  #scope-traces figure { margin: .18rem 0; min-width: 0; }
+  #scope-traces canvas { height: clamp(2.35rem, 7.4dvh, 4.75rem); }
+  #scope-caption { margin-top: .25rem; }
+
+  #mini-player { max-width: var(--workspace-width); width: calc(100% - 2 * var(--workspace-gutter)); }
+  .has-mini-player main { padding-bottom: calc(4.85rem + env(safe-area-inset-bottom)); }
+  :is(#editor, #tones) { width: min(100%, 66rem); margin-inline: auto; }
+  #status { margin-top: .45rem; }
+}
+
+@media (min-width: 46rem) and (max-height: 35rem) {
+  #player:has(#journey-playback:not([hidden])) #scope-traces canvas { height: 2rem; }
+  #player:has(#journey-playback:not([hidden])) #scope-caption { font-size: .74rem; }
+}

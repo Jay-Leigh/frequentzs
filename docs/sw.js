@@ -1,11 +1,12 @@
 const CACHE_PREFIX = 'frequent-zs-shell-';
-const CACHE_NAME = CACHE_PREFIX + '29';
+const CACHE_NAME = CACHE_PREFIX + '34';
 const SHELL = [
-  './', './index.html', './studio-v2/workspace.mjs', './studio-v2/presets.mjs', './studio-v2/engine.mjs', './studio-v2/scope.mjs',
-  './studio-v2/workspace-editor.mjs', './studio-v2/dialogs.mjs', './studio-v2/icons.mjs', './studio-v2/sessions.mjs', './studio-v2/catalogue.mjs', './studio-v2/audio-assets.mjs',
+  './', './index.html', './studio-v2/app.mjs', './studio-v2/presets.mjs', './studio-v2/engine.mjs', './studio-v2/scope.mjs',
+  './studio-v2/session-editor.mjs', './studio-v2/dialogs.mjs', './studio-v2/icons.mjs', './studio-v2/sessions.mjs', './studio-v2/catalogue.mjs', './studio-v2/audio-assets.mjs',
   './studio-v2/voice-panel.mjs', './studio-v2/wav.mjs', './studio-v2/backup.mjs', './studio-v2/stage-table.mjs', './styles.css', './studio-v2.css',
   './interface.css', './panels.css', './journeys.css', './studio-v2/journey.mjs', './studio-v2/journey-ui.mjs', './app.webmanifest', './frequent-zs-icon.svg', './frequent-zs-192.png', './frequent-zs-512.png',
-  './frequent-zs-apple-180.png', './frequent-zs-maskable-512.png',
+  './frequent-zs-apple-180.png', './frequent-zs-maskable-512.png', './workspace.css', './studio-v2/choices.mjs',
+  './studio-v2/listening-check.mjs', './listening.css',
 ];
 const base = self.registration.scope;
 const shellURLs = new Set(SHELL.map(path => new URL(path, base).href));

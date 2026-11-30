@@ -4,6 +4,18 @@ export function openDialog(dialog) {
   dialog.scrollTop = 0;
 }
 
+export function confirmDelete(title, message) {
+  const dialog = document.getElementById('confirm-dialog');
+  document.getElementById('confirm-title').textContent = title;
+  document.getElementById('confirm-message').textContent = message;
+  dialog.returnValue = 'cancel';
+  const result = new Promise(resolve => {
+    dialog.addEventListener('close', () => resolve(dialog.returnValue === 'confirm'), { once: true });
+  });
+  openDialog(dialog);
+  return result;
+}
+
 export function setupDialogs() {
   for (const control of document.querySelectorAll('[data-dialog]')) {
     control.setAttribute('aria-haspopup', 'dialog');

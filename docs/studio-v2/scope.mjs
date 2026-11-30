@@ -67,6 +67,7 @@ function drawPanel(canvas, tracks, start, length, scale) {
 
 export function setupScope() {
   const details = document.querySelector('#scope');
+  if (matchMedia('(min-width: 46rem) and (max-height: 34rem)').matches) details.open = false;
   const timeWindow = document.querySelector('#scope-window');
   const container = document.querySelector('#scope-traces');
   const caption = document.querySelector('#scope-caption');

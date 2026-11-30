@@ -153,7 +153,6 @@ button.primary:active:not(:disabled) { background: #e0e0e0; }
 .library-name .row-meta { margin: 0; }
 .library-item details { margin-top: .12rem; }
 .library-item details :is(ol, .tool-row) { margin-block: .35rem; }
-#library > section + section { margin-top: 1rem; }
 #library > details, #editor form > details { margin-block: .5rem; }
 details > summary { min-height: 2.1rem; cursor: pointer; color: var(--muted); font-size: .86rem; }
 details[open] > summary { color: var(--text); }

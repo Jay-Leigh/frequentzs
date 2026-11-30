@@ -1,0 +1,83 @@
+h3 { margin: 1.25rem 0 .5rem; font-size: 1.075rem; }
+.actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-block: .5rem 1rem; }
+.view-header { display: flex; align-items: baseline; justify-content: space-between; gap: .75rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.editor-grid, .stage-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .65rem; }
+.field { display: grid; align-content: start; gap: .3rem; }
+.field :is(input, select) { min-width: 0; width: 100%; }
+.field input { min-height: 2.75rem; padding: .5rem .8rem; font: inherit; color: var(--text); background: var(--control); border: 1px solid var(--control-edge, transparent); border-radius: .4rem; }
+.field.compact { max-width: 14rem; }
+#session-form > .field { margin-bottom: .75rem; }
+.stage { margin-block: .75rem; }
+.stage .actions { margin-bottom: 0; }
+#draft-error:not(:empty) { color: var(--text); }
+#draft-duration { margin-top: .75rem; }
+.editor-actions { margin-top: .75rem; }
+.library-item { padding-block: .75rem; }
+.library-item > h4 { margin: 0; overflow-wrap: anywhere; }
+.library-item > .actions { margin-bottom: 0; }
+#import-file { max-width: 100%; align-self: center; font: inherit; }
+#import-file::file-selector-button {
+  min-height: 2.75rem;
+  margin-right: .5rem;
+  padding: .5rem .8rem;
+  border: 1px solid var(--control-edge, transparent);
+  border-radius: .4rem;
+  background: var(--control);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.file-label { align-self: center; }
+.clock-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+.stage-time, .stage-pair { min-width: 0; }
+.stage-pair { grid-column: 1 / -1; }
+.quick-choices { display: flex; flex-wrap: wrap; gap: .375rem; margin-top: .5rem; }
+.quick-choices button { padding-inline: .6rem; font-size: .9rem; }
+.pair-result { display: block; font-variant-numeric: tabular-nums; }
+.glide-toggle { display: flex; align-items: center; gap: .375rem; min-height: 2.75rem; }
+.glide-toggle input { accent-color: #ddd; }
+#scope { margin-top: 1.25rem; padding-top: .7rem; }
+#scope > summary { padding-block: .6rem; font-weight: 650; cursor: pointer; }
+#scope-traces figure { margin: .75rem 0; }
+#scope-traces figcaption { color: var(--muted); font-size: .875rem; margin-bottom: .25rem; }
+#scope-traces canvas { display: block; width: 100%; height: 4rem; background: var(--surface); border-radius: .25rem; }
+.waveform-legend { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; }
+.waveform-legend span { display: inline-flex; align-items: center; gap: .35rem; }
+.waveform-legend span::before { content: ''; width: 1.3rem; border-top: 2px solid #eee; }
+.waveform-legend span + span::before { border-top-color: #b5b5b5; border-top-style: dashed; }
+.stage-tones, .tone-library { margin-top: .75rem; }
+.stage-tones > summary, .tone-library > summary { padding-block: .4rem; cursor: pointer; }
+.tone-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .5rem; }
+.tone-controls :is(input, select, span) { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
+.tone-controls input { padding: .5rem .8rem; min-height: 2.75rem; font: inherit; color: var(--text); background: var(--control); border: 1px solid var(--control-edge, transparent); border-radius: .4rem; }
+#mobile-install, #voice-settings, #playback-tools, #mixer { margin-block: 1rem; }
+#mobile-install > summary, #voice-settings > summary, #playback-tools > summary, #mixer > summary {
+  padding-block: .55rem;
+  cursor: pointer;
+}
+#playback-tools .field, #voice-settings .field, #mixer .field { margin-top: .5rem; }
+#playback-tools button { margin-top: .5rem; }
+#voice-settings textarea {
+  padding: .5rem .8rem;
+  background: var(--control);
+  color: var(--text);
+  border: 1px solid var(--control-edge, transparent);
+  border-radius: .4rem;
+  font: inherit;
+  resize: vertical;
+}
+#tone-maker { margin-top: .75rem; }
+.field input[type=file] { max-width: 100%; }
+#stage-csv textarea {
+  width: 100%;
+  padding: .65rem;
+  background: var(--control);
+  color: var(--text);
+  border: 1px solid var(--control-edge, transparent);
+  border-radius: .4rem;
+  font: inherit;
+  resize: vertical;
+}
+.library-item details { margin-top: .7rem; }
+.library-item details summary { cursor: pointer; }
+.library-item details li { padding-block: .2rem; }
