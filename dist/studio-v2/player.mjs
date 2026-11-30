@@ -2,7 +2,7 @@ import { JOURNEY_PRESETS } from './journey.mjs';
 import { beatSeries, frequencyReadout, journeyPlot } from './journey-ui.mjs';
 import { AudioDeck } from './audio-deck.mjs';
 import { prepareClips } from './audio-assets.mjs';
-import { CATALOGUE, FREQUENCY_FLOWS } from './catalogue.mjs';
+import { CATALOGUE, CHAKRA_PRESETS, FREQUENCY_FLOWS, LISTENING_PRESETS } from './catalogue.mjs';
 import { setupEditor } from './session-editor.mjs';
 import { setupScope } from './scope.mjs';
 import { attachIcons, icon, iconControl, modeNames } from './icons.mjs';
@@ -13,7 +13,7 @@ import {
   compilePlayback, hasTones, isHeadphones, normalisePlayback,
   playbackMode, playbackName, PRESETS, remainingText, savedBackgroundLevel, stageProgress,
 } from './presets.mjs';
-import { BACKGROUNDS, DEFAULT_GLIDE_SECONDS, loadSessions, sessionDuration } from './sessions.mjs';
+import { BACKGROUNDS, DEFAULT_GLIDE_SECONDS, LISTENING_CATEGORIES, loadSessions, sessionDuration } from './sessions.mjs';
 
 const $ = selector => document.querySelector(selector);
 const home = $('#home');
@@ -50,6 +50,8 @@ const homePicker = $('#home-picker');
 const homeSearch = $('#home-search');
 const librarySearch = $('#library-search');
 const libraryFilter = $('#library-filter');
+const categoryControls = $('#listening-categories');
+const chakraCollection = $('#chakra-collection');
 const settingKey = 'frequent-zs:v1';
 const historyKey = 'frequent-zs:history:v1';
 const durationInputs = new Map();
@@ -65,6 +67,7 @@ let request = 0;
 let timer = 0;
 let origin = null;
 let view = 'home';
+let libraryCategory = 'all';
 let homeMode = settings.homeMode === 'journey' ? 'journey' : 'session';
 let expanded = false;
 let pins = readPins();
@@ -219,12 +222,22 @@ function sessionGroups() {
     ['My sessions', savedSessions()],
     ['Frequency-flow plans', FREQUENCY_FLOWS.map((session, index) => ({ id: 'flow-' + index, session }))],
     ['Built-in presets', CATALOGUE.map((session, index) => ({ id: 'builtin-' + index, session }))],
+    ['Listening presets', LISTENING_PRESETS],
     ['Built-in journeys', JOURNEY_PRESETS],
+    ['Chakra Tones', CHAKRA_PRESETS],
   ];
 }
 
 function queueCandidates() {
   return sessionGroups().flatMap(([, items]) => items);
+}
+
+function selectLibraryCategory(category) {
+  libraryCategory = category;
+  for (const button of categoryControls.children) {
+    button.setAttribute('aria-pressed', String(button.value === category));
+  }
+  filterLibrary();
 }
 
 function filterLibrary() {
@@ -233,13 +246,22 @@ function filterLibrary() {
   let hasResults = false;
   for (const section of document.querySelectorAll('[data-library-group]')) {
     const group = section.dataset.libraryGroup;
-    const savedJourneys = selected === 'journey' && group === 'saved';
-    const included = selected === 'all' || selected === group || savedJourneys;
+    const included = selected === 'all' || selected === group
+      || selected === 'built-in' && group === 'chakra'
+      || selected === 'journey' && (group === 'saved' || group === 'chakra');
     const items = [...section.querySelectorAll('[data-session-name]')];
-    for (const item of items) item.hidden = !item.dataset.sessionName.toLocaleLowerCase().includes(query)
-      || (savedJourneys && item.dataset.kind !== 'journey');
-    section.hidden = !included || ((!!query || savedJourneys) && items.every(item => item.hidden));
+    for (const item of items) {
+      const categoryMatches = libraryCategory === 'all' || item.dataset.categories?.split(' ').includes(libraryCategory);
+      const kindMatches = selected === 'journey' ? item.dataset.kind === 'journey'
+        : selected !== 'built-in' || item.dataset.kind === 'session';
+      item.hidden = !categoryMatches || !kindMatches || !item.dataset.sessionName.toLocaleLowerCase().includes(query);
+    }
+    const showSavedEmpty = group === 'saved' && ['all', 'saved'].includes(selected) && !query && libraryCategory === 'all' && !items.length;
+    section.hidden = !included || (!showSavedEmpty && items.every(item => item.hidden));
     hasResults ||= !section.hidden;
+  }
+  if (!chakraCollection.parentElement.hidden && (query || libraryCategory === 'spirit' || selected === 'journey')) {
+    chakraCollection.open = true;
   }
   $('#library-no-results').hidden = hasResults;
 }
@@ -306,7 +328,7 @@ function renderView() {
   displayOutput();
 }
 
-function go(next) {
+function go(next, { resetCategory = false } = {}) {
   stopCheck();
   expanded = false;
   view = next;
@@ -314,7 +336,8 @@ function go(next) {
   else renderView();
   if (view === 'library') {
     renderHistory();
-    filterLibrary();
+    if (resetCategory) selectLibraryCategory('all');
+    else filterLibrary();
   }
   announce('');
   $(viewTitles[view]).focus();
@@ -325,6 +348,8 @@ function quickRow(id, session, preset, inLibrary = false) {
   row.className = 'quick-session';
   const name = session?.name ?? preset.name;
   row.dataset.sessionName = name;
+  row.dataset.kind = session?.journey ? 'journey' : 'session';
+  row.dataset.categories = (session?.categories ?? preset?.categories ?? []).join(' ');
   const title = document.createElement('span');
   title.className = 'row-name';
   title.textContent = name;
@@ -423,7 +448,13 @@ function renderPlayer() {
   if (!journeyPanel.hidden) {
     journeySeek.max = active.end;
     journeySeek.disabled = state === 'starting';
-    journeyGraph.set(beatSeries(plan.trajectory), plan.duration);
+    const singleTone = mode === 'mono';
+    $('#journey-pitch-metric').hidden = !singleTone;
+    $('#journey-beat-metrics').hidden = singleTone;
+    $('#journey-play-title').textContent = singleTone ? 'Pitch trajectory' : 'Beat trajectory';
+    $('#journey-player-plot').setAttribute('aria-label', singleTone
+      ? 'Programmed pitch over time' : 'Programmed audio beat over time');
+    journeyGraph.set(singleTone ? plan.trajectory.left : beatSeries(plan.trajectory), plan.duration, { banded: !singleTone });
   }
   const background = plan.background === 'none' ? '' : BACKGROUNDS[plan.background];
   const requiresStereo = config.session?.mode === 'binaural' || !config.session && config.id !== 'sound-only';
@@ -671,6 +702,19 @@ async function toggleCheck() {
 
 attachIcons();
 setupDialogs();
+for (const [key, label] of Object.entries({ all: 'All', ...LISTENING_CATEGORIES })) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.value = key;
+  button.textContent = label;
+  button.setAttribute('aria-pressed', String(key === libraryCategory));
+  button.addEventListener('click', () => {
+    chakraCollection.open = false;
+    selectLibraryCategory(key);
+    $('.library-results').scrollTop = 0;
+  });
+  categoryControls.append(button);
+}
 $('#open-player').prepend(icon('expand'));
 $('#starter-list').replaceChildren(...Array.from(PRESETS.values(), preset => quickRow('starter-' + preset.id, null, preset, true)));
 renderHome();

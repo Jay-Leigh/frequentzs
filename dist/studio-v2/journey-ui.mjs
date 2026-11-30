@@ -25,6 +25,11 @@ export function beatSeries({ left, right }) {
 export function frequencyReadout(root, trajectory, time, offsets = [0, 0]) {
   const left = trackValue(trajectory.left, time) + offsets[0];
   const right = trackValue(trajectory.right, time) + offsets[1];
+  const pitch = root.querySelector('#journey-pitch-metric:not([hidden]) [data-hz=pitch]');
+  if (pitch) {
+    pitch.textContent = left.toFixed(2);
+    return;
+  }
   const beat = Math.abs(right - left);
   const values = { left, right, centre: (left + right) / 2, beat };
   for (const [key, value] of Object.entries(values)) root.querySelector('[data-hz=' + key + ']').textContent = value.toFixed(2);

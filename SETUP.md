@@ -1,6 +1,6 @@
 # FrequentZs setup and migration
 
-This ZIP contains the complete browser app with the live background Mixer, 24-hour listening check, sourced frequency guide, desktop and tablet layout and themed option pickers, including the Journey editor, monochrome graphs, audio engine, built-in presets, app icons and offline files. It also includes the test suite and a GitHub Pages workflow. The `dist/` folder contains readable HTML, CSS and JavaScript and is ready to host. It needs no build, backend, API key or ChatGPT subscription.
+This ZIP contains the full FrequentZs web app with listening categories, Chakra Tones, continuous journeys, the audio engine, offline assets and tests. The `dist/` folder contains readable HTML, CSS and JavaScript. It needs no build, backend, API key or ChatGPT subscription.
 
 ## 1. Back up your saved items before switching URLs
 

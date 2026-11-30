@@ -6,15 +6,15 @@ export const FADE_SECONDS = 10;
 
 const presets = [
   {
-    id: 'wind-down', name: 'Wind down', durations: [10, 20, 30], defaultMinutes: 30, cutoff: 1450,
+    id: 'wind-down', name: 'Wind down', categories: ['sleep', 'mind'], durations: [10, 20, 30], defaultMinutes: 30, cutoff: 1450,
     tones: [[5, 427, 437], [5, 392, 400], [7, 282, 288], [7, 198, 202], [6, 173, 175]],
   },
   {
-    id: 'focus', name: 'Focus', durations: [15, 25, 45], defaultMinutes: 25, cutoff: 3700,
+    id: 'focus', name: 'Focus', categories: ['focus'], durations: [15, 25, 45], defaultMinutes: 25, cutoff: 3700,
     tones: [[5, 435, 445], [5, 434, 446], [15, 433, 447], [15, 432, 448], [5, 435, 445]],
   },
   {
-    id: 'sound-only', name: 'Sound only', durations: [10, 20, 30], defaultMinutes: 20,
+    id: 'sound-only', name: 'Sound only', categories: ['sleep', 'body', 'mind', 'focus'], durations: [10, 20, 30], defaultMinutes: 20,
     cutoff: 2300, tones: [],
   },
 ];

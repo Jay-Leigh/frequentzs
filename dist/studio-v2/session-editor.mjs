@@ -1,6 +1,6 @@
 import { JOURNEY_PRESETS, journeyToStages, stagesToJourney } from './journey.mjs';
 import { setupJourneyEditor } from './journey-ui.mjs';
-import { CATALOGUE, FREQUENCY_FLOWS, REFERENCE_TONES } from './catalogue.mjs';
+import { CATALOGUE, CHAKRA_PRESETS, FREQUENCY_FLOWS, LISTENING_PRESETS, REFERENCE_TONES, THETA_STUDY } from './catalogue.mjs';
 import {
   BACKGROUNDS, channelsFromCentre, centreFromChannels, DEFAULT_DIFFERENCE_HZ, DEFAULT_GLIDE_SECONDS,
   defaultGlide, deleteSession, deleteTone, durationFromParts, eegBand, loadSessions, loadTones,
@@ -157,6 +157,7 @@ export function setupEditor({ go, play, announce, pinButton, onSaved }) {
   let returnView = 'home';
   let draftId = null;
   let source;
+  let categories;
   let note;
   let cutoff;
 
@@ -648,6 +649,7 @@ export function setupEditor({ go, play, announce, pinButton, onSaved }) {
     stageVariant = journeyVariant = null;
     $('#conversion-status').textContent = '';
     source = session?.source;
+    categories = session?.categories;
     note = session?.note;
     for (const dialog of form.querySelectorAll('dialog[open]')) dialog.close();
     cutoff = session?.cutoff ?? 2300;
@@ -685,7 +687,7 @@ export function setupEditor({ go, play, announce, pinButton, onSaved }) {
     const candidate = {
       name: fields.title.value.trim() || (allowUnnamed ? trajectory ? 'Untitled journey' : 'Untitled session' : ''),
       mode, waveform: 'sine', background: fields.background.value,
-      cutoff, fadeSeconds: numeric(fields.fadeSeconds), source, note,
+      cutoff, fadeSeconds: numeric(fields.fadeSeconds), source, note, categories,
       repeats: fields.repeats.valueAsNumber,
       ...voiceEditor.values(),
       ...(trajectory ? { journey: journeyEditor.value() } : { stages: stages.map(({ minutes, seconds, left, right, glide, enabled, name }, index) => ({
@@ -757,7 +759,27 @@ export function setupEditor({ go, play, announce, pinButton, onSaved }) {
       const description = document.createElement('p');
       description.textContent = 'Continuous trajectory · ' + remainingText(sessionDuration(session));
       content.append(description);
+      if (session.mode === 'mono') {
+        for (const point of session.journey.tracks.centre) {
+          const row = document.createElement('li');
+          const time = document.createElement('strong');
+          time.textContent = remainingText(point.time);
+          const frequency = document.createElement('span');
+          frequency.textContent = point.value + ' Hz';
+          row.append(time, frequency);
+          list.append(row);
+        }
+        content.append(list);
+      }
     } else content.append(list);
+    if (session.source === '6 Hz EEG study') {
+      const study = document.createElement('a');
+      study.href = THETA_STUDY;
+      study.target = '_blank';
+      study.rel = 'noopener noreferrer';
+      study.textContent = 'Read the EEG study';
+      content.append(study);
+    }
     const manage = document.createElement('div');
     manage.className = 'action-strip';
     if (session.stages?.length > 1 && session.mode !== 'ambience') {
@@ -798,6 +820,7 @@ export function setupEditor({ go, play, announce, pinButton, onSaved }) {
     entry.className = 'library-item';
     entry.dataset.sessionName = session.name;
     entry.dataset.kind = session.journey ? 'journey' : 'session';
+    entry.dataset.categories = (session.categories ?? []).join(' ');
     const head = document.createElement('div');
     head.className = 'library-row';
     const name = button('', () => showSessionDetails(session, id));
@@ -810,7 +833,7 @@ export function setupEditor({ go, play, announce, pinButton, onSaved }) {
     title.textContent = session.name;
     const info = document.createElement('small');
     info.className = 'row-meta';
-    info.textContent = remainingText(sessionDuration(session)) + ' · ' + (session.journey ? 'Journey · ' : '') + modeNames[session.mode];
+    info.textContent = remainingText(sessionDuration(session)) + ' · ' + (session.journey ? 'Journey · ' : '') + (session.mode === 'ambience' ? 'Sound only' : modeNames[session.mode]);
     const actions = document.createElement('div');
     actions.className = 'tool-row';
     const playButton = button('Play', element => play(session, element), 'Play ' + session.name, 'play');
@@ -911,7 +934,7 @@ export function setupEditor({ go, play, announce, pinButton, onSaved }) {
       }
       $('#library-search').value = '';
       setChoice($('#library-filter'), 'saved');
-      go('library');
+      go('library', { resetCategory: true });
       announce('“' + session.name + '” saved on this device.');
     });
   });
@@ -995,6 +1018,8 @@ export function setupEditor({ go, play, announce, pinButton, onSaved }) {
 
   $('#journey-catalogue').replaceChildren(...JOURNEY_PRESETS.map(({ id, session }) => card(session, id)));
   $('#catalogue').replaceChildren(...CATALOGUE.map((session, index) => card(session, 'builtin-' + index)));
+  $('#listening-presets').replaceChildren(...LISTENING_PRESETS.map(({ id, session }) => card(session, id)));
+  $('#chakra-presets').replaceChildren(...CHAKRA_PRESETS.map(({ id, session }) => card(session, id)));
   $('#frequency-flows').replaceChildren(...FREQUENCY_FLOWS.map((session, index) => card(session, 'flow-' + index)));
   displaySaved();
   refreshTones();

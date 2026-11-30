@@ -79,7 +79,7 @@
       <div class="library-controls">
         <div class="library-filters">
           <label class="field"><span class="sr-only">Search library</span><input id="library-search" type="search" placeholder="Search sessions"></label>
-          <label class="field"><span class="sr-only">Session category</span><select id="library-filter">
+          <label class="field"><span class="sr-only">Library collection</span><select id="library-filter">
             <option value="all">All sessions</option>
             <option value="saved">My sessions</option>
             <option value="built-in">Built-in</option>
@@ -92,6 +92,7 @@
           <button type="button" data-dialog="backup-panel">Backup</button>
         </div>
       </div>
+      <div id="listening-categories" class="listening-categories" role="group" aria-label="Listening category"></div>
       <div class="library-results">
         <section aria-labelledby="saved-title" data-library-group="saved">
           <h3 id="saved-title">My sessions</h3>
@@ -106,6 +107,10 @@
           <h3 id="catalogue-title">Built-in presets</h3>
           <div id="catalogue"></div>
         </section>
+        <section aria-labelledby="listening-presets-title" data-library-group="built-in">
+          <h3 id="listening-presets-title">Listening presets</h3>
+          <div id="listening-presets"></div>
+        </section>
         <section aria-labelledby="starter-title" data-library-group="starter">
           <h3 id="starter-title">Starter sessions</h3>
           <div id="starter-list"></div>
@@ -114,7 +119,14 @@
           <h3 id="journey-library-title">Built-in journeys</h3>
           <div id="journey-catalogue"></div>
         </section>
-        <p class="hint" id="library-no-results" hidden>No matching sessions.</p>
+        <section aria-labelledby="chakra-title" data-library-group="chakra">
+          <details id="chakra-collection">
+            <summary id="chakra-title">Chakra Tones</summary>
+            <p class="hint">Single tones for reflection, paired using a modern Solfeggio convention.</p>
+            <div id="chakra-presets"></div>
+          </details>
+        </section>
+        <p class="hint" id="library-no-results" role="status" hidden>No matching sessions.</p>
       </div>
     </section>
 
@@ -353,7 +365,10 @@
       </div>
       <section id="journey-playback" aria-labelledby="journey-play-title" hidden>
         <h3 id="journey-play-title">Beat trajectory</h3>
-        <div class="journey-metrics">
+        <dl id="journey-pitch-metric" class="journey-readout" hidden>
+          <div><dt>Pitch · Hz</dt><dd data-hz="pitch">—</dd></div>
+        </dl>
+        <div id="journey-beat-metrics" class="journey-metrics">
           <dl class="journey-readout">
             <div><dt>Left · Hz</dt><dd data-hz="left">—</dd></div>
             <div><dt>Beat · Hz</dt><dd data-hz="beat">—</dd></div>
@@ -555,6 +570,10 @@
           <p>You may notice a gentle pulse or find a steady sound helps you settle or focus. Studies have reported possible benefits for some listeners, including on anxiety, attention and sleep measures. Results vary by study and by listener.</p>
           <p>A 2023 review of 14 EEG studies found five that supported brainwave entrainment, eight that did not, and one with mixed results. Evidence is too inconsistent to promise that a beat will bring on a particular brain state. Preset names describe listening goals.</p>
           <p class="guide-sources"><a href="https://doi.org/10.1371/journal.pone.0286023" target="_blank" rel="noopener noreferrer">EEG review</a> · <a href="https://pubmed.ncbi.nlm.nih.gov/30073406/" target="_blank" rel="noopener noreferrer">Outcomes meta-analysis</a> · <a href="https://pubmed.ncbi.nlm.nih.gov/41656644/" target="_blank" rel="noopener noreferrer">Sleep and cognition review</a></p>
+        </section>
+        <section aria-labelledby="chakra-guide-heading">
+          <h3 id="chakra-guide-heading">Chakra tones</h3>
+          <p>Chakras are part of yogic and tantric traditions. The Spirit collection uses one modern Solfeggio convention to pair seven pitches with seven centres. The tones can be a focus for reflection. Research has yet to establish that particular pitches affect a specific chakra.</p>
         </section>
         <section aria-labelledby="listening-heading">
           <h3 id="listening-heading">Listening comfortably</h3>

@@ -8,6 +8,9 @@ export const DEFAULT_DIFFERENCE_HZ = 6;
 export const MODES = { mono: 'Single tone', binaural: 'Binaural · one tone per ear', monaural: 'Mixed tones · both tones in each ear', ambience: 'Background only' };
 export const BACKGROUNDS = { pink: 'Pink noise', white: 'White noise', brown: 'Brown noise', rain: 'Soft rain', breeze: 'Gentle breeze', bells: 'Soft bells', file: 'Audio file', none: 'None' };
 export const MAX_CLIP_SECONDS = 180;
+export const LISTENING_CATEGORIES = {
+  sleep: 'Sleep', body: 'Body', mind: 'Mind', spirit: 'Spirit', focus: 'Focus & Study',
+};
 const legacyWaveforms = ['sine', 'triangle', 'square', 'sawtooth'];
 
 const MIN_HZ = 20;
@@ -125,6 +128,10 @@ export function validateSession(candidate) {
   }
 
   const validated = { name, mode, waveform: 'sine', background, cutoff, fadeSeconds, ...(journey ? { journey } : { stages }) };
+  if (Array.isArray(candidate.categories)) {
+    const categories = Object.keys(LISTENING_CATEGORIES).filter(key => candidate.categories.includes(key));
+    if (categories.length) validated.categories = categories;
+  }
   if (repeats > 1) validated.repeats = repeats;
   if (background === 'file') validated.ambience = validateAsset(candidate.ambience);
   if (candidate.voice) validated.voice = validateVoice(candidate.voice, total);

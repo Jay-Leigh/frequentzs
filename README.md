@@ -2,6 +2,8 @@
 
 A static web app for playback, tone creation and session editing. Home starts with the three frequency-flow plans. Use the library to add built-in or saved sessions to Home. The library also includes Wind down, Focus and Sound only under Starter sessions. The tone picker includes ten reference pairs. There are no runtime dependencies outside the browser.
 
+The Library has Sleep, Body, Mind, Spirit, and Focus & Study filters. Rain Only, Body Scan (with written stage cues), Quiet Study, 6 Hz Quiet Meditation, and the Chakra Tones collection are built-in presets that support playback, editable copies, and Home pins. Chakra Tones includes seven individual sine tones and a continuous Seven Chakra Journey.
+
 ## Run and check
 
 From the project root:

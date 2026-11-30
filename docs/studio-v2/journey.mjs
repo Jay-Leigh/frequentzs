@@ -210,19 +210,19 @@ function points(rows) {
 }
 
 export const JOURNEY_PRESETS = [
-  ['nap', 'Power Nap Journey', 600, [[0, 104], [450, 95], [600, 110]],
+  ['nap', ['sleep'], 'Power Nap Journey', 600, [[0, 104], [450, 95], [600, 110]],
     [[0, 14], [90, 6.7, 'ease-out'], [540, 7.4, 'linear'], [600, 14, 'smooth']], 'brown'],
-  ['sleep', 'Sleep Descent Journey', 1800, [[0, 180], [900, 140], [1800, 105]], [[0, 11], [420, 7], [1200, 3.5], [1800, 2]], 'rain'],
-  ['morning', 'Morning Activation Journey', 900, [[0, 145], [900, 240]], [[0, 7], [300, 10], [900, 16]], 'breeze'],
-  ['meditate', 'Deep Meditation Journey', 1500, [[0, 205], [700, 168], [1500, 214]], [[0, 10], [360, 6], [1200, 6.5], [1500, 10]], 'rain'],
-  ['work', 'Deep Work Journey', 2700, [[0, 215], [2700, 245]], [[0, 10], [600, 15], [2100, 17], [2700, 10]], 'pink'],
-  ['reset', 'Stress Reset Journey', 900, [[0, 200], [650, 144], [900, 180]], [[0, 14], [250, 8], [660, 6.5], [900, 9]], 'rain'],
-  ['creative', 'Creative Flow Journey', 1800, [[0, 200], [1800, 215]], [[0, 10], [450, 6], [900, 10], [1350, 6.5], [1800, 10]], 'breeze'],
-  ['study', 'Memory & Learning Journey', 1800, [[0, 205], [900, 238], [1800, 210]], [[0, 10], [500, 15], [1200, 7], [1800, 10]], 'pink'],
-].map(([id, name, duration, centre, beat, background]) => ({
+  ['sleep', ['sleep'], 'Sleep Descent Journey', 1800, [[0, 180], [900, 140], [1800, 105]], [[0, 11], [420, 7], [1200, 3.5], [1800, 2]], 'rain'],
+  ['morning', ['focus'], 'Morning Activation Journey', 900, [[0, 145], [900, 240]], [[0, 7], [300, 10], [900, 16]], 'breeze'],
+  ['meditate', ['mind', 'spirit'], 'Deep Meditation Journey', 1500, [[0, 205], [700, 168], [1500, 214]], [[0, 10], [360, 6], [1200, 6.5], [1500, 10]], 'rain'],
+  ['work', ['focus'], 'Deep Work Journey', 2700, [[0, 215], [2700, 245]], [[0, 10], [600, 15], [2100, 17], [2700, 10]], 'pink'],
+  ['reset', ['body', 'mind'], 'Stress Reset Journey', 900, [[0, 200], [650, 144], [900, 180]], [[0, 14], [250, 8], [660, 6.5], [900, 9]], 'rain'],
+  ['creative', ['mind', 'focus'], 'Creative Flow Journey', 1800, [[0, 200], [1800, 215]], [[0, 10], [450, 6], [900, 10], [1350, 6.5], [1800, 10]], 'breeze'],
+  ['study', ['focus'], 'Memory & Learning Journey', 1800, [[0, 205], [900, 238], [1800, 210]], [[0, 10], [500, 15], [1200, 7], [1800, 10]], 'pink'],
+].map(([id, categories, name, duration, centre, beat, background]) => ({
   id: 'journey-' + id,
   session: {
-    name, mode: 'binaural', waveform: 'sine', background, cutoff: 2300, fadeSeconds: 5,
+    name, categories, mode: 'binaural', waveform: 'sine', background, cutoff: 2300, fadeSeconds: 5,
     journey: { duration, input: 'centre', tracks: { centre: points(centre), beat: points(beat) } },
   },
 }));

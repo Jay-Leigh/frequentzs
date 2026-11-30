@@ -63,9 +63,9 @@
   .library-filters .choice-trigger { max-width: none; }
   .library-results { container-type: inline-size; }
   #library [data-library-group] h3 { margin-top: .35rem; }
-  .library-results [data-library-group] > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .3rem .5rem; }
+  .library-results :is([data-library-group], #chakra-collection) > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .3rem .5rem; }
   @container (min-width: 55rem) {
-    .library-results [data-library-group] > div { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .library-results :is([data-library-group], #chakra-collection) > div { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   }
   .library-item, #starter-list .quick-session { padding: .15rem .28rem; background: var(--surface); border-radius: .65rem; }
   .library-row .tool-row { gap: 0; }
