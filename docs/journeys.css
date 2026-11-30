@@ -1,0 +1,31 @@
+.brand img { width: 3rem; height: 3rem; }
+.listen-modes { display: inline-flex; gap: .2rem; background: var(--surface); padding: .2rem; border-radius: .8rem; margin-bottom: .8rem; }
+.listen-modes button { background: transparent; color: var(--muted); }
+.listen-modes button[aria-pressed='true'] { color: var(--text); background: var(--hover); font-weight: 650; }
+.journey-configuration, .journey-track-toolbar, .journey-point { display: grid; align-items: end; gap: .5rem; }
+.journey-configuration { grid-template-columns: .65fr .65fr 1.35fr; }
+.journey-track-toolbar { grid-template-columns: minmax(0, 1fr) auto; margin-top: .65rem; }
+.journey-plot { width: 100%; height: clamp(10.5rem, 40vw, 13rem); display: block; margin-block: .55rem; border-radius: .65rem; background: #101010; }
+#journey-editor-plot { touch-action: none; }
+.journey-scrubber { display: grid; gap: .2rem; font-size: .83rem; color: var(--muted); }
+.journey-scrubber output { float: right; font-variant-numeric: tabular-nums; }
+.journey-scrubber input { width: 100%; margin: 0; min-height: 2rem; }
+.journey-readout { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; margin: .5rem 0 .3rem; }
+.journey-readout dt, .journey-details { font-size: .75rem; color: var(--muted); }
+.journey-readout dd { margin: 0; font-size: clamp(1rem, 3vw, 1.3rem); font-weight: 500; font-variant-numeric: tabular-nums; }
+.journey-readout > :nth-child(2) { text-align: center; }
+.journey-readout > :nth-child(2) dd { font-weight: 700; }
+.journey-readout > :last-child { text-align: right; }
+.journey-details { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem .75rem; font-variant-numeric: tabular-nums; }
+.journey-point { grid-template-columns: minmax(0, .7fr) minmax(0, .8fr) minmax(0, 1.3fr) auto; margin-bottom: .45rem; }
+.journey-point > button { min-width: 2.75rem; padding-inline: .35rem; }
+.journey-point input[readonly] { opacity: .7; }
+#journey-playback { margin-block: .75rem; }
+#journey-playback h3 { margin: .5rem 0; }
+@media (max-width: 24rem) {
+  .journey-configuration { grid-template-columns: 1fr 1fr; }
+  .journey-configuration > :last-child { grid-column: 1 / -1; }
+  .journey-point { gap: .3rem; }
+  .journey-point :is(input,select) { padding-inline: .35rem; }
+  .journey-point > button { min-width: 2.2rem; }
+}
