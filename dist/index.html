@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#000000">
+  <meta name="description" content="Timed offline listening for winding down or focusing.">
+  <link rel="icon" type="image/png" sizes="192x192" href="./frequent-zs-192.png">
+  <link rel="icon" type="image/svg+xml" sizes="any" href="./frequent-zs-icon.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="./frequent-zs-apple-180.png">
+  <link rel="manifest" href="./app.webmanifest" crossorigin="use-credentials">
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./studio-v2.css">
+  <link rel="stylesheet" href="./interface.css">
+  <link rel="stylesheet" href="./panels.css">
+  <link rel="stylesheet" href="./journeys.css">
+  <script type="module" src="./studio-v2/workspace.mjs"></script>
+  <title>FrequentZs</title>
+</head>
+<body>
+  <main>
+    <header class="app-header">
+      <h1 class="brand"><img src="./frequent-zs-icon.svg" alt="FrequentZs" width="48" height="48"></h1>
+      <div class="header-tools">
+        <p id="offline-status" hidden>Offline ready</p>
+        <button type="button" id="show-guide" data-dialog="guide" data-icon="help">Quick guide</button>
+      </div>
+    </header>
+
+    <section id="home" aria-labelledby="home-title">
+      <div class="view-header">
+        <h2 id="home-title" tabindex="-1">Home</h2>
+        <nav class="tool-row" aria-label="Session tools">
+          <button id="create" type="button" data-icon="create">Create session</button>
+          <button id="create-journey" type="button" data-icon="create" hidden>Create journey</button>
+          <button id="create-tone" type="button" data-icon="tone">Create tone</button>
+          <button id="browse" type="button" data-icon="browse">Session library</button>
+        </nav>
+      </div>
+      <nav class="listen-modes" aria-label="Listening mode">
+        <button type="button" id="mode-sessions" aria-pressed="true">Sessions</button>
+        <button type="button" id="mode-journeys" aria-pressed="false">Journeys</button>
+      </nav>
+      <div class="output-bar">
+        <fieldset class="output-switch">
+          <legend class="sr-only">Listening through</legend>
+          <label class="output-option" title="Speakers"><input class="sr-only" type="radio" name="output" value="speakers" checked><span data-icon="speakers"><span class="sr-only">Speakers</span></span></label>
+          <label class="output-option" title="Headphones"><input class="sr-only" type="radio" name="output" value="headphones"><span data-icon="headphones"><span class="sr-only">Headphones</span></span></label>
+        </fieldset>
+        <button id="stereo" type="button" data-icon="sound" hidden>Check left and right</button>
+      </div>
+      <div class="quick-header">
+        <h3>Quick play</h3>
+        <div class="tool-row">
+          <button id="replay" type="button" data-icon="replay" hidden>Replay last session</button>
+          <button id="add-home" type="button" data-icon="create">Add sessions to Home</button>
+        </div>
+      </div>
+      <div class="sessions" id="sessions"></div>
+      <p class="hint" id="home-empty" hidden>Use + to add a session.</p>
+    </section>
+
+    <section id="library" aria-labelledby="library-title" hidden>
+      <div class="view-header">
+        <div class="view-title">
+          <button type="button" id="library-back" data-icon="back">Back to Home</button>
+          <h2 id="library-title" tabindex="-1">Session library</h2>
+        </div>
+        <div class="tool-row">
+          <button type="button" id="library-create" data-icon="create">Create session</button>
+          <button type="button" id="library-tones" data-icon="tone">Tones</button>
+          <label for="import-file" class="icon-button" data-icon="upload" title="Import session JSON"><span class="sr-only">Import session JSON</span></label>
+          <input class="sr-only file-trigger" type="file" id="import-file" accept=".json,application/json">
+        </div>
+      </div>
+      <div class="library-filters">
+        <label class="field"><span class="sr-only">Search library</span><input id="library-search" type="search" placeholder="Search sessions"></label>
+        <label class="field"><span class="sr-only">Session category</span><select id="library-filter">
+          <option value="all">All sessions</option>
+          <option value="saved">My sessions</option>
+          <option value="built-in">Built-in</option>
+          <option value="starter">Starters</option>
+          <option value="journey">Journeys</option>
+        </select></label>
+      </div>
+      <div class="action-strip" aria-label="Library tools">
+        <button type="button" id="library-create-journey">Create journey</button>
+        <button type="button" data-dialog="history-panel">History</button>
+        <button type="button" data-dialog="backup-panel">Backup</button>
+      </div>
+      <section aria-labelledby="saved-title" data-library-group="saved">
+        <h3 id="saved-title">My sessions</h3>
+        <p class="hint" id="saved-empty">No saved sessions yet.</p>
+        <div id="saved-sessions"></div>
+      </section>
+      <section aria-labelledby="flow-title" data-library-group="built-in">
+        <h3 id="flow-title">Frequency-flow plans</h3>
+        <div id="frequency-flows"></div>
+      </section>
+      <section aria-labelledby="catalogue-title" data-library-group="built-in">
+        <h3 id="catalogue-title">Built-in presets</h3>
+        <div id="catalogue"></div>
+      </section>
+      <section aria-labelledby="starter-title" data-library-group="starter">
+        <h3 id="starter-title">Starter sessions</h3>
+        <div id="starter-list"></div>
+      </section>
+      <section aria-labelledby="journey-library-title" data-library-group="journey">
+        <h3 id="journey-library-title">Built-in journeys</h3>
+        <div id="journey-catalogue"></div>
+      </section>
+      <p class="hint" id="library-no-results" hidden>No matching sessions.</p>
+    </section>
+
+    <section id="tones" aria-labelledby="tone-title" hidden>
+      <div class="view-header">
+        <div class="view-title">
+          <button type="button" id="tones-back" data-icon="back">Back from tones</button>
+          <h2 id="tone-title" tabindex="-1">Tones</h2>
+        </div>
+      </div>
+      <form id="tone-maker" novalidate>
+        <div class="field-actions">
+          <label class="field">Tone name <input name="name" type="text" maxlength="60" placeholder="Custom tone"></label>
+          <button type="button" id="pick-tone" data-icon="browse" aria-haspopup="dialog">Choose a tone</button>
+          <button type="submit" id="save-tone" data-icon="save">Save tone</button>
+        </div>
+        <div class="editor-grid tone-frequency-grid">
+          <label class="field">Tone mode
+            <select name="mode">
+              <option value="mono">Single tone</option>
+              <option value="binaural">Binaural</option>
+              <option value="monaural">Mixed tones</option>
+            </select>
+          </label>
+          <label class="field"><span id="tone-frequency-label">Frequency (Hz)</span> <input name="frequency" type="number" value="432" inputmode="decimal" step="any"></label>
+          <label class="field" id="tone-difference-field" hidden>Difference (Hz) <input name="difference" type="number" value="6" inputmode="decimal" step="any"></label>
+        </div>
+        <p id="tone-readout" class="hint"></p>
+        <div class="tone-play-row">
+          <label class="field">Output
+            <select class="session-output">
+              <option value="speakers">Speakers</option>
+              <option value="headphones">Headphones</option>
+            </select>
+          </label>
+          <label class="field">Duration (min) <input name="minutes" type="number" value="5" inputmode="numeric" min="1" max="240" step="1"></label>
+          <div class="tool-row tone-transport">
+            <button id="audition-tone" data-icon="preview" type="button">Preview tone</button>
+            <button id="play-tone" data-icon="play" class="primary" type="button">Play tone</button>
+          </div>
+        </div>
+        <p id="tone-status" class="hint" role="status"></p>
+      </form>
+        <h3>Saved tones</h3>
+        <p class="hint" id="tone-library-empty">No saved tones yet.</p>
+        <div id="tone-library"></div>
+    </section>
+
+    <section id="editor" aria-labelledby="editor-title" hidden>
+      <div class="view-header editor-header">
+        <div class="view-title">
+          <button type="button" id="editor-back" data-icon="back">Back from editor</button>
+          <h2 id="editor-title" tabindex="-1">Create session</h2>
+        </div>
+        <div class="tool-row">
+          <button type="button" id="play-draft-journey" data-icon="play" hidden>Play journey draft</button>
+          <button type="button" id="preview-session" data-icon="preview">Preview session</button>
+          <button type="submit" id="editor-save" form="session-form" data-icon="save" class="primary">Save session</button>
+        </div>
+      </div>
+      <form id="session-form" novalidate>
+        <div class="editor-sound">
+          <label class="field">Session name <input type="text" name="title" maxlength="60" required></label>
+          <div class="editor-grid">
+            <label class="field">Tone mode <select name="mode"></select></label>
+            <label class="field" id="frequency-choice">Frequency entry
+              <select name="frequencyView">
+                <option value="centre">Centre / difference</option>
+                <option value="channels">Left / right</option>
+                <option value="anchor">Fixed left / difference</option>
+              </select>
+            </label>
+            <label class="field">Background sound <select name="background"></select></label>
+            <label class="field">Output
+              <select class="session-output">
+                <option value="speakers">Speakers</option>
+                <option value="headphones">Headphones</option>
+              </select>
+            </label>
+          </div>
+          <div class="field-actions" id="ambient-file-field" hidden>
+            <span class="file-name"><span>Background clip</span><span id="ambient-file-name" class="hint">Choose audio</span></span>
+            <button type="button" data-file="ambient-file" data-icon="upload">Choose background clip</button>
+            <input id="ambient-file" type="file" hidden accept="audio/*,.wav,.mp3,.m4a,.ogg,.flac,.webm">
+          </div>
+          <p id="mode-hint" class="hint"></p>
+          <p class="hint" id="clip-status" role="status"></p>
+        </div>
+        <div class="listen-modes editor-modes" aria-label="Editor mode">
+          <button type="button" id="edit-as-session" aria-pressed="true">Stages</button>
+          <button type="button" id="edit-as-journey" aria-pressed="false">Journey</button>
+        </div>
+        <p class="hint" id="conversion-status" role="status"></p>
+        <div class="action-strip" aria-label="Session tools">
+          <button type="button" data-dialog="session-settings">Timing</button>
+          <button type="button" data-dialog="voice-settings">Voice</button>
+          <button type="button" data-dialog="editor-export">Export</button>
+        </div>
+        <div class="stage-header" id="stage-editor-header">
+          <div><h3>Stages</h3><p class="hint" id="draft-duration"></p></div>
+          <div class="tool-row">
+            <button type="button" data-dialog="stage-csv" data-icon="upload">Paste stages from a table</button>
+            <button type="button" id="add-stage" data-icon="create">Add stage</button>
+          </div>
+        </div>
+        <p class="hint" id="draft-error" role="alert"></p>
+        <div id="stages"></div>
+        <section id="journey-editor" aria-labelledby="journey-draft-title" hidden>
+          <h3 id="journey-draft-title">Trajectory</h3>
+          <div class="journey-configuration">
+            <label class="field">Minutes <input id="journey-minutes" type="number" min="0" max="1440" step="1"></label>
+            <label class="field">Seconds <input id="journey-seconds" type="number" min="0" max="59" step="1"></label>
+            <label class="field">Frequency input <select id="journey-input"><option value="centre">Centre / beat</option><option value="channels">Left / right</option></select></label>
+          </div>
+          <div class="journey-track-toolbar">
+            <label class="field">Automation track <select id="journey-track"></select></label>
+            <button type="button" id="journey-reverse">Reverse</button>
+          </div>
+          <canvas id="journey-editor-plot" class="journey-plot" aria-label="Automation curve. The point fields below provide precise editing."></canvas>
+          <label class="journey-scrubber"><span>Inspect at <output id="journey-preview-label">00:00</output></span><input id="journey-preview-time" type="range" min="0" max="600" step=".01" value="0"></label>
+          <div class="journey-metrics">
+            <dl class="journey-readout">
+              <div><dt>Left · Hz</dt><dd data-hz="left">—</dd></div>
+              <div><dt>Beat · Hz</dt><dd data-hz="beat">—</dd></div>
+              <div><dt>Right · Hz</dt><dd data-hz="right">—</dd></div>
+            </dl>
+            <p class="journey-details"><span>Centre <span data-hz="centre">—</span> Hz</span><span>Programmed band <span data-band>—</span></span></p>
+          </div>
+          <div class="action-strip">
+            <button type="button" id="journey-add-point">Add point</button>
+            <button type="button" id="journey-enable-track" hidden>Enable track</button>
+            <button type="button" id="journey-remove-track" hidden>Remove track</button>
+          </div>
+          <div id="journey-points"></div>
+          <p class="hint" id="journey-validation" role="status"></p>
+        </section>
+        <template id="journey-point-template">
+          <div class="journey-point">
+            <label class="field">Time (s)<input type="number" min="0" step="any" inputmode="decimal"></label>
+            <label class="field">Value<input type="number" step=".01" inputmode="decimal"></label>
+            <label class="field">Curve<select></select></label>
+            <button type="button">×</button>
+          </div>
+        </template>
+
+        <dialog class="overlay" id="session-settings" aria-labelledby="settings-title">
+          <div class="overlay-header"><h3 id="settings-title">Timing</h3><button type="button" data-close-dialog data-icon="remove">Close timing settings</button></div>
+          <div class="overlay-body editor-grid">
+            <label class="field">Final fade (s) <input name="fadeSeconds" type="number" inputmode="decimal" min="0" max="120" step="any"></label>
+            <label class="field" id="session-repeats">Repeats <input name="repeats" type="number" inputmode="numeric" min="1" max="20" step="1"></label>
+          </div>
+        </dialog>
+        <dialog class="overlay" id="stage-csv" aria-labelledby="table-title">
+          <div class="overlay-header"><h3 id="table-title">Paste stages</h3><button type="button" data-close-dialog data-icon="remove">Close stage table</button></div>
+          <div class="overlay-body">
+            <label class="field">CSV or spreadsheet rows
+              <textarea id="stage-csv-text" rows="4" spellcheck="false" placeholder="Time,Beat,Left,Right,Purpose&#10;0–3 min,8 Hz,200,208,Arrive"></textarea>
+            </label>
+            <div class="action-strip">
+              <button id="stage-csv-append" type="button"><span class="icon-text" data-icon="create">Append</span></button>
+              <button id="stage-csv-replace" type="button"><span class="icon-text" data-icon="apply">Replace</span></button>
+            </div>
+            <p class="hint" id="stage-csv-status" role="status"></p>
+          </div>
+        </dialog>
+        <dialog class="overlay" id="voice-settings" aria-labelledby="voice-title">
+          <div class="overlay-header"><h3 id="voice-title">Voice and affirmations</h3><button type="button" data-close-dialog data-icon="remove">Close voice editor</button></div>
+          <div class="overlay-body">
+            <div class="field-actions">
+              <label class="field">Script <textarea name="script" rows="3" maxlength="4000"></textarea></label>
+              <div class="record-controls">
+                <button id="record-voice" data-icon="record" type="button">Record voice</button>
+                <button id="finish-voice" data-icon="stop" type="button" hidden>Finish recording</button>
+              </div>
+            </div>
+            <div class="attached-clip field-actions">
+              <span class="file-name"><span>Voice clip</span><span id="voice-file-name" class="hint">No clip attached</span></span>
+              <button type="button" data-file="voice-file" data-icon="upload">Import a voice clip</button>
+              <input id="voice-file" type="file" hidden accept="audio/*,.wav,.mp3,.m4a,.ogg,.flac,.webm">
+              <button id="download-voice" data-icon="download" type="button" hidden>Download voice</button>
+              <button id="remove-voice" data-icon="trash" type="button" hidden>Remove voice</button>
+            </div>
+            <div id="voice-placement" class="editor-grid" hidden>
+              <label class="field">Start at (s) <input name="voiceStart" type="number" min="0" step="any" inputmode="decimal"></label>
+              <label class="field">Trim start (s) <input name="voiceFrom" type="number" min="0" step="any" inputmode="decimal"></label>
+              <label class="field">Trim end (s) <input name="voiceTo" type="number" min="0" step="any" inputmode="decimal"></label>
+              <label class="field">Voice plays <input name="voiceRepeats" type="number" min="1" max="20" step="1" inputmode="numeric"></label>
+              <label class="field">Gap (s) <input name="voiceGap" type="number" min="0" max="600" step="any" inputmode="decimal"></label>
+              <label class="glide-toggle"><input name="voiceDuck" type="checkbox"> Lower background</label>
+            </div>
+            <p class="hint" id="voice-status" role="status"></p>
+          </div>
+        </dialog>
+        <dialog class="overlay export-panel" id="editor-export" aria-labelledby="export-title">
+          <div class="overlay-header"><h3 id="export-title">Export session</h3><button type="button" data-close-dialog data-icon="remove">Close export</button></div>
+          <div class="overlay-body">
+            <div class="tool-row export-formats">
+              <button type="button" id="download-draft" aria-label="Download JSON"><span class="icon-text" data-icon="download">JSON</span></button>
+              <button type="button" id="export-full-wav"><span class="icon-text" data-icon="download">Full WAV</span></button>
+              <button type="button" id="cancel-wav" data-icon="remove" hidden>Cancel export</button>
+            </div>
+            <div class="editor-grid export-controls">
+              <label class="field">Start (s) <input name="wavStart" type="number" min="0" value="0" step="any" inputmode="decimal"></label>
+              <label class="field">Length (s) <input name="wavLength" type="number" min="1" max="120" placeholder="Up to 120" step="any" inputmode="decimal"></label>
+              <button type="button" id="export-wav" data-icon="download">Export WAV excerpt</button>
+            </div>
+            <p class="hint" id="wav-status" role="status"></p>
+            <a id="wav-download" hidden>Download full WAV</a>
+          </div>
+        </dialog>
+      </form>
+    </section>
+
+    <section id="player" aria-labelledby="session-title" hidden>
+      <div class="view-header">
+        <div class="view-title">
+          <button type="button" id="player-back" data-icon="back">Back · keep playing</button>
+          <h2 id="session-title"></h2>
+        </div>
+      </div>
+      <div class="player-transport">
+        <p class="timer" id="countdown" aria-label="Time remaining"></p>
+        <p class="hint" id="mix-label"></p>
+        <p class="hint" id="playback-note" hidden></p>
+        <p class="hint" id="stage-progress" hidden></p>
+        <div class="playback-actions">
+          <button id="previous-stage" type="button" data-icon="previous" hidden>Previous stage</button>
+          <button class="primary" id="toggle" type="button" data-icon="pause">Pause</button>
+          <button id="next-stage" type="button" data-icon="next" hidden>Next stage</button>
+          <button id="stop" type="button" data-icon="stop">Stop</button>
+        </div>
+      </div>
+      <section id="journey-playback" aria-labelledby="journey-play-title" hidden>
+        <h3 id="journey-play-title">Beat trajectory</h3>
+        <div class="journey-metrics">
+          <dl class="journey-readout">
+            <div><dt>Left · Hz</dt><dd data-hz="left">—</dd></div>
+            <div><dt>Beat · Hz</dt><dd data-hz="beat">—</dd></div>
+            <div><dt>Right · Hz</dt><dd data-hz="right">—</dd></div>
+          </dl>
+          <p class="journey-details"><span>Centre <span data-hz="centre">—</span> Hz</span><span>Programmed band <span data-band>—</span></span></p>
+        </div>
+        <canvas id="journey-player-plot" class="journey-plot" aria-label="Programmed audio beat over time"></canvas>
+        <label class="journey-scrubber" for="journey-seek"><span>Timeline <output id="journey-current-time">00:00</output></span><input id="journey-seek" type="range" min="0" step=".01" value="0"></label>
+      </section>
+      <button id="sound-fallback" type="button" hidden>Resume with sound only</button>
+      <fieldset id="background-level" class="level">
+        <legend>Background sound</legend>
+        <label class="slider" for="volume">
+          <input id="volume" type="range" min="0" max="100" step="1" value="15" aria-label="Background sound level">
+          <output id="level-value" for="volume" aria-hidden="true">15%</output>
+        </label>
+      </fieldset>
+      <div class="action-strip" aria-label="Player tools">
+        <button type="button" data-dialog="playback-tools">Playback options</button>
+        <button type="button" id="open-mixer" data-dialog="mixer">Mixer</button>
+      </div>
+      <dialog class="overlay" id="playback-tools" aria-labelledby="playback-options-title">
+        <div class="overlay-header"><h3 id="playback-options-title">Playback options</h3><button type="button" data-close-dialog data-icon="remove">Close playback options</button></div>
+        <div class="overlay-body">
+          <div class="inline-fields">
+          <label class="field">Jump to (m:ss)
+            <input id="seek-time" type="text" placeholder="5:30">
+          </label>
+          <button id="seek" type="button" data-icon="apply">Jump to time</button>
+          </div>
+          <label class="field">Sleep timer
+            <select id="sleep-timer">
+              <option value="0">Session end</option>
+              <option value="5">5 min</option>
+              <option value="10">10 min</option>
+              <option value="20">20 min</option>
+            </select>
+          </label>
+          <p class="hint" id="sleep-status"></p>
+          <div class="inline-fields">
+          <label class="field">Play next
+            <select id="queue-session"><option value="">Choose a session</option></select>
+          </label>
+          <button id="queue-add" type="button" data-icon="create">Queue session</button>
+          <button id="queue-clear" type="button" data-icon="remove" hidden>Clear queue</button>
+          </div>
+          <p class="hint" id="queue-status"></p>
+        </div>
+      </dialog>
+      <dialog class="overlay" id="mixer" aria-labelledby="mixer-title">
+        <div class="overlay-header"><h3 id="mixer-title">Mixer</h3><button type="button" data-close-dialog data-icon="remove">Close mixer</button></div>
+        <div class="overlay-body">
+          <label id="tone-level-field" class="field">Tone level
+            <input id="tone-level" type="range" min="0" max="100" value="100">
+          </label>
+          <label id="voice-level-field" class="field" hidden>Voice level
+            <input id="voice-level" type="range" min="0" max="100" value="70">
+          </label>
+          <div id="tuning-fields" class="editor-grid">
+            <label class="field">Pitch shift (Hz) <input type="number" id="tune-centre" value="0" step="any" inputmode="decimal"></label>
+            <label class="field" id="tune-difference-field">Difference shift (Hz) <input type="number" id="tune-difference" value="0" step="any" inputmode="decimal"></label>
+            <button id="apply-tuning" data-icon="apply" type="button">Apply live shift</button>
+          </div>
+          <p class="hint" id="tune-status"></p>
+        </div>
+      </dialog>
+      <details id="scope" open>
+        <summary>Live waveforms</summary>
+        <div class="scope-controls"><label class="field">Time window
+          <select id="scope-window">
+            <option value="12">12 ms</option>
+            <option value="50">50 ms</option>
+            <option value="400">400 ms</option>
+          </select>
+        </label></div>
+        <div id="scope-traces"></div>
+        <p class="hint" id="scope-caption"></p>
+      </details>
+    </section>
+
+    <p id="status" role="status" aria-atomic="true"></p>
+    <aside id="mini-player" aria-label="Mini-player" hidden>
+      <button type="button" id="open-player">
+        <span id="mini-title"></span>
+        <span id="mini-time"></span>
+      </button>
+      <button type="button" id="mini-toggle" data-icon="pause">Pause playback</button>
+      <button type="button" id="mini-stop" data-icon="stop">Stop playback</button>
+    </aside>
+
+    <dialog class="overlay" id="home-picker" aria-labelledby="home-picker-title">
+      <div class="overlay-header"><h2 id="home-picker-title">Add to Home</h2><button type="button" data-close-dialog data-icon="remove">Close Home picker</button></div>
+      <div class="overlay-body">
+        <label class="field"><span class="sr-only">Search available sessions</span><input id="home-search" type="search" placeholder="Search sessions"></label>
+        <div id="home-choices"></div>
+        <p id="home-picker-status" class="sr-only" role="status"></p>
+      </div>
+    </dialog>
+
+    <dialog class="overlay" id="session-details" aria-labelledby="session-details-title">
+      <div class="overlay-header"><h2 id="session-details-title">Session details</h2><button type="button" data-close-dialog data-icon="remove">Close session details</button></div>
+      <div class="overlay-body" id="session-details-body"></div>
+    </dialog>
+
+    <dialog class="overlay" id="tone-picker" aria-labelledby="tone-picker-title">
+      <div class="overlay-header"><h2 id="tone-picker-title">Choose a tone</h2><button type="button" data-close-dialog data-icon="remove">Close tone picker</button></div>
+      <div class="overlay-body">
+        <label class="field"><span class="sr-only">Search tones</span><input id="tone-search" type="search" placeholder="Search tones"></label>
+        <div id="tone-choices"></div>
+      </div>
+    </dialog>
+
+    <dialog class="overlay" id="history-panel" aria-labelledby="history-title">
+      <div class="overlay-header"><h2 id="history-title">Recent listening</h2><button type="button" data-close-dialog data-icon="remove">Close history</button></div>
+      <div class="overlay-body">
+        <ul id="listening-history"></ul>
+        <p id="history-empty" class="hint">No listening history yet.</p>
+      </div>
+    </dialog>
+
+    <dialog class="overlay" id="backup-panel" aria-labelledby="backup-title">
+      <div class="overlay-header"><h2 id="backup-title">Backup and transfer</h2><button type="button" data-close-dialog data-icon="remove">Close backup</button></div>
+      <div class="overlay-body">
+        <div class="action-strip">
+          <button id="export-backup" type="button"><span class="icon-text" data-icon="download">Download backup</span></button>
+          <button type="button" data-file="import-backup"><span class="icon-text" data-icon="upload">Restore backup</span></button>
+          <input id="import-backup" type="file" hidden accept=".json,application/json">
+        </div>
+        <p class="hint">Restore adds copies.</p>
+        <p class="hint" id="backup-status" role="status"></p>
+      </div>
+    </dialog>
+
+    <dialog class="overlay" id="guide" aria-labelledby="guide-title">
+      <div class="overlay-header">
+        <h2 id="guide-title">Quick guide</h2>
+        <button type="button" data-close-dialog data-icon="remove">Close guide</button>
+      </div>
+      <div class="overlay-body"><dl>
+        <dt>Quick play</dt><dd>Use + on Home to choose your shortcuts.</dd>
+        <dt>Output</dt><dd>Binaural sends a different tone to each ear. Use stereo headphones. Mixed tones combines both pitches on each side.</dd>
+        <dt>Beat and EEG labels</dt><dd>The beat is the pitch difference in Hz. The range labels describe the beat frequency.</dd>
+        <dt>Playback</dt><dd>Back opens the mini-player. Replay opens your last session. Screen-lock playback depends on your device.</dd>
+      </dl></div>
+    </dialog>
+  </main>
+</body>
+</html>
