@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'frequent-zs-shell-';
-const CACHE_NAME = CACHE_PREFIX + '37';
+const CACHE_NAME = CACHE_PREFIX + '38';
 const SHELL = [
   './', './index.html', './studio-v2/player.mjs', './studio-v2/presets.mjs', './studio-v2/audio-deck.mjs', './studio-v2/scope.mjs',
   './studio-v2/session-editor.mjs', './studio-v2/dialogs.mjs', './studio-v2/icons.mjs', './studio-v2/sessions.mjs', './studio-v2/catalogue.mjs', './studio-v2/audio-assets.mjs',

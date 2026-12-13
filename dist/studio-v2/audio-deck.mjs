@@ -188,6 +188,34 @@ function setPercent(param, level, time) {
   param.setTargetAtTime(level / 100, time, 0.03);
 }
 
+function createMobileMedia(context) {
+  // A regular media element lets Android Chromium request media audio focus.
+  // The silent track is long enough for full focus. The live mix remains stereo.
+  const sampleRate = 8000;
+  const samples = sampleRate * 8;
+  const header = new ArrayBuffer(44);
+  const view = new DataView(header);
+  view.setUint32(0, 0x52494646); // RIFF
+  view.setUint32(4, samples + 36, true);
+  view.setUint32(8, 0x57415645); // WAVE
+  view.setUint32(12, 0x666d7420); // fmt
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true); // PCM
+  view.setUint16(22, 1, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate, true);
+  view.setUint16(32, 1, true);
+  view.setUint16(34, 8, true);
+  view.setUint32(36, 0x64617461); // data
+  view.setUint32(40, samples, true);
+  const silence = new Uint8Array(samples).fill(128);
+  const element = new Audio();
+  element.loop = true;
+  context.createMediaElementSource(element).connect(context.destination);
+  const url = URL.createObjectURL(new Blob([header, silence], { type: 'audio/wav' }));
+  return { element, url };
+}
+
 export class AudioDeck {
   constructor(onEnded, onInterrupted) {
     this.onEnded = onEnded;
@@ -196,15 +224,21 @@ export class AudioDeck {
     this.graph = null;
     this.buffers = new Map();
     this.suspendTimer = 0;
+    this.mobileMedia = null;
   }
 
-  async unlock() {
+  async unlock(backgroundPlayback = false) {
     clearTimeout(this.suspendTimer);
     const Constructor = globalThis.AudioContext ?? globalThis.webkitAudioContext;
     if (!Constructor) throw Error('This browser does not support this audio player.');
 
     if (!this.context || this.context.state === 'closed') {
       this.buffers.clear();
+      if (this.mobileMedia) {
+        this.pauseMobileMedia(true);
+        URL.revokeObjectURL(this.mobileMedia.url);
+        this.mobileMedia = null;
+      }
       this.context = new Constructor();
       this.context.addEventListener('statechange', () => {
         if (this.graph && this.context.state !== 'running') this.onInterrupted();
@@ -213,8 +247,37 @@ export class AudioDeck {
     if (navigator.audioSession) {
       try { navigator.audioSession.type = 'playback'; } catch { /* Varies by browser. */ }
     }
+    if (backgroundPlayback && navigator.mediaSession && /\bAndroid\b.*\b(?:Chrome|Chromium)\//.test(navigator.userAgent)) {
+      this.startMobileMedia();
+    }
     if (this.context.state !== 'running') await this.context.resume();
     if (this.context.state !== 'running') throw Error('Audio is unavailable. Check your output and try again.');
+  }
+
+  startMobileMedia() {
+    try {
+      if (!this.mobileMedia) {
+        this.mobileMedia = createMobileMedia(this.context);
+        const { element } = this.mobileMedia;
+        element.addEventListener('pause', () => {
+          if (element === this.mobileMedia?.element && element.paused && this.graph?.kind === 'session') this.onInterrupted();
+        });
+      }
+      const { element, url } = this.mobileMedia;
+      if (!element.hasAttribute('src')) element.src = url;
+      // Request playback within the user's tap, before awaiting any audio setup.
+      if (element.paused) void element.play().catch(() => {});
+    } catch { /* Keep live playback available if the browser rejects the media element. */ }
+  }
+
+  pauseMobileMedia(release) {
+    if (!this.mobileMedia) return;
+    const { element } = this.mobileMedia;
+    element.pause();
+    if (release && element.hasAttribute('src')) {
+      element.removeAttribute('src');
+      element.load();
+    }
   }
 
   play(config, plan, offset, layers = {}, lead = 0.03, alignPhase = false, renderUntil = plan.duration) {
@@ -510,11 +573,12 @@ export class AudioDeck {
     for (const node of [...graph.sources, ...graph.nodes]) node.disconnect();
   }
 
-  stop(immediate = false) {
+  stop(immediate = false, releaseMedia = false) {
     const graph = this.graph;
     this.graph = null;
+    if (immediate) this.pauseMobileMedia(releaseMedia);
     if (!graph) {
-      this.idle();
+      this.idle(releaseMedia);
       return;
     }
     if (immediate || this.context.state !== 'running') {
@@ -538,13 +602,15 @@ export class AudioDeck {
         for (const source of graph.sources) source.stop(end);
       }
     }
-    this.idle();
+    this.idle(releaseMedia);
   }
 
-  idle() {
+  idle(releaseMedia = false) {
     clearTimeout(this.suspendTimer);
     this.suspendTimer = setTimeout(() => {
-      if (!this.graph && this.context?.state === 'running') this.context.suspend().catch(() => {});
+      if (this.graph) return;
+      this.pauseMobileMedia(releaseMedia);
+      if (this.context?.state === 'running') this.context.suspend().catch(() => {});
     }, 350);
   }
 }

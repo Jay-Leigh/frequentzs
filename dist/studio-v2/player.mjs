@@ -199,6 +199,7 @@ function jumpTo(position) {
     void begin();
   } else {
     updateClock();
+    updateMediaPosition();
     announce('Moved to ' + remainingText(position) + '.');
   }
   return true;
@@ -487,7 +488,17 @@ function renderPlayer() {
   updateClock();
   if (navigator.mediaSession) {
     navigator.mediaSession.playbackState = state === 'playing' ? 'playing' : 'paused';
+    updateMediaPosition();
   }
+}
+
+function updateMediaPosition() {
+  if (!active) return;
+  navigator.mediaSession?.setPositionState?.({
+    duration: active.end,
+    position: Math.min(active.end, activePosition()),
+    playbackRate: 1,
+  });
 }
 
 function stopCheck() {
@@ -507,7 +518,7 @@ function finishSession(message, focus = true, immediately = false, playQueued = 
     countPlayback();
     if (!active.preview && active.heard >= 1) recordHistory(playbackName(active.config), active.heard);
   }
-  deck.stop(immediately);
+  deck.stop(immediately, true);
   active = null;
   scrubbing = false;
   expanded = false;
@@ -517,6 +528,7 @@ function finishSession(message, focus = true, immediately = false, playQueued = 
   if (navigator.mediaSession) {
     navigator.mediaSession.playbackState = 'none';
     navigator.mediaSession.metadata = null;
+    navigator.mediaSession.setPositionState?.();
   }
   announce(message);
   const previous = origin;
@@ -577,11 +589,11 @@ function pause(message = 'Paused.', interrupted = false) {
   announce(message);
 }
 
-async function unlockAudio() {
+async function unlockAudio(backgroundPlayback = false) {
   let timeout;
   try {
     await Promise.race([
-      deck.unlock(),
+      deck.unlock(backgroundPlayback),
       new Promise((_, reject) => {
         timeout = setTimeout(() => reject(Error('Audio did not start. Check your output and try again.')), 5000);
       }),
@@ -597,9 +609,9 @@ async function begin() {
   renderPlayer();
   announce('Starting audio…');
   try {
-    await unlockAudio();
+    await unlockAudio(!active.preview);
     if (currentRequest !== request) {
-      if (active?.state !== 'starting' && check === 'idle') deck.idle();
+      if (active?.state !== 'starting' && check === 'idle') deck.idle(!active);
       return;
     }
     const session = active;
@@ -621,6 +633,7 @@ async function begin() {
       navigator.mediaSession.metadata = new MediaMetadata({
         title: name,
         artist: 'FrequentZs',
+        artwork: [{ src: new URL('./frequent-zs-512.png', document.baseURI).href, sizes: '512x512', type: 'image/png' }],
       });
     }
     renderPlayer();
@@ -687,7 +700,7 @@ async function toggleCheck() {
   try {
     await unlockAudio();
     if (currentRequest !== request) {
-      if (active?.state !== 'starting' && check === 'idle') deck.idle();
+      if (active?.state !== 'starting' && check === 'idle') deck.idle(!active);
       return;
     }
     deck.checkStereo();
@@ -902,6 +915,7 @@ navigator.audioSession?.addEventListener('statechange', () => {
 if (navigator.mediaSession) {
   const handlers = {
     pause: () => pause(),
+    seekto: ({ seekTime }) => jumpTo(seekTime),
     play: () => {
       if (active && ['paused', 'interrupted'].includes(active.state) && requireListeningCheck()) void begin();
     },
