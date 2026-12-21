@@ -205,6 +205,23 @@ details[open] > summary { color: var(--text); }
 #tuning-fields { align-items: end; }
 #scope { margin-top: .65rem; }
 #scope > summary { padding-block: .35rem; }
+#scope-frequencies {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem 1.5rem;
+  margin-block: .35rem .5rem;
+}
+#scope-frequencies dt { color: var(--muted); font-size: .82rem; }
+#scope-frequencies dd { margin: .15rem 0 0; font-variant-numeric: tabular-nums; }
+.scope-live-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  min-block-size: 2.75rem;
+  font-size: .86rem;
+  cursor: pointer;
+}
+.scope-live-toggle input { accent-color: var(--accent); }
 #scope-traces canvas { background: var(--surface); }
 
 .has-mini-player main { padding-bottom: calc(6.5rem + env(safe-area-inset-bottom)); }

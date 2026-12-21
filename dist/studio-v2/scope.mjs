@@ -36,7 +36,7 @@ function drawPanel(canvas, tracks, start, length, scale) {
   context.stroke();
   for (const [index, track] of tracks.entries()) {
     const { samples } = track;
-    context.strokeStyle = index === 0 ? '#fff' : '#b5b5b5';
+    context.strokeStyle = index === 0 ? '#eee' : '#83cdff';
     context.setLineDash(index > 0 && length <= w ? [4 * ratio, 3 * ratio] : []);
     context.beginPath();
 
@@ -65,9 +65,23 @@ function drawPanel(canvas, tracks, start, length, scale) {
   context.setLineDash([]);
 }
 
-export function setupScope() {
+export function setupScope(readFrequencies) {
   const details = document.querySelector('#scope');
   if (matchMedia('(min-width: 46rem) and (max-height: 34rem)').matches) details.open = false;
+  const live = details.querySelector('#scope-live');
+  const liveView = details.querySelector('#scope-live-view');
+  const readout = details.querySelector('#scope-frequencies');
+  const firstLabel = details.querySelector('#scope-first-label');
+  const secondLabel = details.querySelector('#scope-second-label');
+  const firstHz = details.querySelector('#scope-first-hz');
+  const secondHz = details.querySelector('#scope-second-hz');
+  const beatHz = details.querySelector('#scope-beat-hz');
+  const secondTone = details.querySelector('#scope-second-tone');
+  const beat = details.querySelector('#scope-beat');
+  const status = details.querySelector('#scope-state');
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
+  live.checked = false;
   const timeWindow = document.querySelector('#scope-window');
   const container = document.querySelector('#scope-traces');
   const caption = document.querySelector('#scope-caption');
@@ -84,13 +98,25 @@ export function setupScope() {
     previousCaption = caption.textContent = text;
   }
 
+  function refreshFrequencies() {
+    if (!details.open || readout.hidden) return;
+    const [first, second] = readFrequencies();
+    if (first === undefined) return;
+    const values = [[firstHz, first]];
+    if (second !== undefined) values.push([secondHz, second], [beatHz, Math.abs(second - first)]);
+    for (const [element, hertz] of values) {
+      const text = number.format(hertz) + ' Hz';
+      if (element.textContent !== text) element.textContent = text;
+    }
+  }
+
   function stopDrawing() {
     cancelAnimationFrame(frame);
     frame = 0;
   }
 
   function queue() {
-    if (!frame && graph && details.open && !document.hidden) frame = requestAnimationFrame(draw);
+    if (!frame && graph && live.checked && details.open && !document.hidden) frame = requestAnimationFrame(draw);
   }
 
   function configureWindow() {
@@ -108,7 +134,7 @@ export function setupScope() {
 
   function draw(now) {
     frame = 0;
-    if (!graph || !details.open || document.hidden) return;
+    if (!graph || !live.checked || !details.open || document.hidden) return;
     if (now - lastFrame < DISPLAY_STEP_MS) {
       queue();
       return;
@@ -127,21 +153,19 @@ export function setupScope() {
     queue();
   }
 
-  function update(next, state) {
-    if (next === graph && next) return;
+  function syncLive() {
     stopDrawing();
-    graph = next;
-    if (!next) {
-      for (const panel of panels) drawPanel(panel.canvas, [], 0, 0, 1);
+    liveView.hidden = !live.checked;
+    if (!graph || !live.checked) {
       tracks = [];
       panels = [];
-      if (!state) container.replaceChildren();
-      describe(state === 'starting' ? 'Waiting for audio.' : state ? 'Audio is paused.' : '');
+      container.replaceChildren();
+      describe('');
       return;
     }
 
-    tracks = next.probes.map(probe => ({ ...probe }));
-    const groups = next.mode === 'binaural' ? [tracks] : tracks.map(track => [track]);
+    tracks = graph.probes.map(probe => ({ ...probe }));
+    const groups = graph.mode === 'binaural' ? [tracks] : tracks.map(track => [track]);
     panels = groups.map(group => {
       const figure = document.createElement('figure');
       const caption = document.createElement('figcaption');
@@ -161,8 +185,35 @@ export function setupScope() {
     configureWindow();
   }
 
+  function update(next, state, showFrequencies = true) {
+    readout.hidden = !showFrequencies || !next || next.mode === 'ambience';
+    if (next === graph && next) return;
+    graph = next;
+    const pair = graph?.mode === 'binaural' || graph?.mode === 'monaural';
+    secondTone.hidden = beat.hidden = !pair;
+    firstLabel.textContent = graph?.mode === 'binaural' ? 'Left tone' : pair ? 'Tone 1' : 'Tone';
+    secondLabel.textContent = graph?.mode === 'binaural' ? 'Right tone' : 'Tone 2';
+    status.textContent = graph?.mode === 'ambience' ? 'Background audio only.'
+      : state === 'starting' ? 'Waiting for audio.'
+      : state === 'paused' || state === 'interrupted' ? 'Audio is paused.' : '';
+    status.hidden = !status.textContent;
+    refreshFrequencies();
+    syncLive();
+  }
+
+  live.addEventListener('change', syncLive);
+  reducedMotion.addEventListener('change', event => {
+    if (event.matches && live.checked) {
+      live.checked = false;
+      syncLive();
+    }
+  });
   timeWindow.addEventListener('change', configureWindow);
-  details.addEventListener('toggle', () => details.open ? queue() : stopDrawing());
+  details.addEventListener('toggle', () => {
+    refreshFrequencies();
+    if (details.open) queue();
+    else stopDrawing();
+  });
   document.addEventListener('visibilitychange', () => document.hidden ? stopDrawing() : queue());
-  return { update };
+  return { update, refreshFrequencies };
 }

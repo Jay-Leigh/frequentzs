@@ -22,9 +22,9 @@ export function beatSeries({ left, right }) {
   return result;
 }
 
-export function frequencyReadout(root, trajectory, time, offsets = [0, 0]) {
-  const left = trackValue(trajectory.left, time) + offsets[0];
-  const right = trackValue(trajectory.right, time) + offsets[1];
+export function frequencyReadout(root, trajectory, time, offsets = [0, 0], frequencies = []) {
+  const [left = trackValue(trajectory.left, time) + offsets[0],
+    right = trackValue(trajectory.right, time) + offsets[1]] = frequencies;
   const pitch = root.querySelector('#journey-pitch-metric:not([hidden]) [data-hz=pitch]');
   if (pitch) {
     pitch.textContent = left.toFixed(2);
@@ -36,7 +36,7 @@ export function frequencyReadout(root, trajectory, time, offsets = [0, 0]) {
   root.querySelector('[data-band]').textContent = eegBand(beat) ?? '—';
 }
 
-export function journeyPlot(canvas) {
+export function journeyPlot(canvas, { playhead = false } = {}) {
   const context = canvas.getContext('2d');
   let data;
   let position = 0;
@@ -59,7 +59,8 @@ export function journeyPlot(canvas) {
     const low = banded ? 0 : Math.min(...values);
     const high = banded ? Math.max(16, Math.ceil(Math.max(...values) + 1)) : Math.max(low + 1, ...values);
     const start = 40;
-    const end = width - (banded ? 52 : 18);
+    const endInset = banded ? 52 : 18;
+    const end = width - endInset;
     const top = 22;
     const base = height - 30;
     const x = time => start + (end - start) * time / duration;
@@ -108,7 +109,12 @@ export function journeyPlot(canvas) {
     const marker = x(position);
     const markerY = y(trackValue(samples, position));
     context.fillStyle = '#f5f5f5';
-    if (points.length) {
+    if (playhead) {
+      context.fillRect(marker - .5, top, 1, base - top);
+      context.beginPath();
+      context.arc(marker, markerY, 4, 0, 2 * Math.PI);
+      context.fill();
+    } else if (points.length) {
       context.fillRect(marker - .5, base + 1, 1, 5);
       context.beginPath();
       context.arc(marker, markerY, 2.25, 0, 2 * Math.PI);
@@ -135,6 +141,10 @@ export function journeyPlot(canvas) {
   return {
     set(samples, duration, { points = [], banded = true, unit = 'Hz' } = {}) {
       data = { samples, points, duration, banded, unit };
+      if (playhead) {
+        canvas.parentElement.style.setProperty('--plot-start', '40px');
+        canvas.parentElement.style.setProperty('--plot-end', banded ? '52px' : '18px');
+      }
       position = 0;
       redraw();
     },

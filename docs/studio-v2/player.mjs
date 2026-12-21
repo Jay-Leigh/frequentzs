@@ -23,8 +23,14 @@ const player = $('#player');
 const mini = $('#mini-player');
 const journeyPanel = $('#journey-playback');
 const journeySeek = $('#journey-seek');
-const journeyGraph = journeyPlot($('#journey-player-plot'));
-let scrubbing = false;
+const journeyTime = $('#journey-current-time');
+const journeyGraph = journeyPlot($('#journey-player-plot'), { playhead: true });
+const sessionTimeline = $('#player-timeline');
+const sessionSeek = $('#session-seek');
+const sessionTime = $('#session-current-time');
+const sessionMarkers = $('#session-markers');
+let timelineDrag = null;
+let markedPlan = null;
 const miniToggle = $('#mini-toggle');
 const replay = $('#replay');
 const toggle = $('#toggle');
@@ -73,7 +79,7 @@ let expanded = false;
 let pins = readPins();
 let queue = [];
 const deck = new AudioDeck(onEnded, onInterrupted);
-const scope = setupScope();
+const scope = setupScope(() => deck.currentFrequencies());
 const requireListeningCheck = setupListeningCheck($('#listening-check'));
 
 function readSettings() {
@@ -189,14 +195,15 @@ function countPlayback(position = deck.position()) {
   active.runFrom = null;
 }
 
-function jumpTo(position) {
+function jumpTo(position, glide = true) {
   if (!active || active.state === 'starting' || !Number.isFinite(position) || position < 0 || position >= active.end) return false;
   active.offset = position;
   if (active.state === 'playing') {
+    const seekFrom = glide ? deck.currentFrequencies() : [];
     countPlayback();
     stopClock();
     deck.stop();
-    void begin();
+    void begin(seekFrom);
   } else {
     updateClock();
     updateMediaPosition();
@@ -406,18 +413,63 @@ function renderHome() {
   for (const button of document.querySelectorAll('[data-pin]')) paintPin(button);
 }
 
+function showTimeline(position, preview = false) {
+  const elapsed = remainingText(Math.floor(position));
+  const duration = remainingText(active.end);
+  const label = elapsed + ' / ' + duration;
+  const time = journeyPanel.hidden ? sessionTime : journeyTime;
+  const slider = journeyPanel.hidden ? sessionSeek : journeySeek;
+  if (time.value !== label) time.value = label;
+
+  const stage = stageProgress(active.plan, position);
+  const name = stage && active.plan.stages[stage.index].name;
+  const stageText = stage?.count > 1 ? ', ' + (name || 'stage ' + (stage.index + 1)) : '';
+  const valueText = elapsed + ' of ' + duration + stageText;
+  if (slider.getAttribute('aria-valuetext') !== valueText) {
+    slider.setAttribute('aria-valuetext', valueText);
+  }
+  if (journeyPanel.hidden) return;
+  journeyGraph.update(position);
+  const frequencies = preview ? [] : deck.currentFrequencies();
+  frequencyReadout(journeyPanel, active.plan.trajectory, position, deck.tuningOffsets(), frequencies);
+}
+
+function updateTimeline(position) {
+  const slider = journeyPanel.hidden ? sessionSeek : journeySeek;
+  // Seeking must stay within the playable part of the session.
+  const maximum = Math.max(0, Math.ceil(active.end) - 1);
+  if (markedPlan !== active.plan || Number(slider.max) !== maximum) {
+    markedPlan = active.plan;
+    slider.max = maximum;
+    slider.disabled = maximum === 0;
+    if (slider === journeySeek) {
+      slider.style.setProperty('--seek-width', (maximum / active.plan.duration * 100) + '%');
+    } else {
+      const stages = active.plan.stages.filter(stage => stage.start > 0 && stage.start <= maximum);
+      sessionMarkers.replaceChildren(...stages.map(stage => {
+        const marker = document.createElement('span');
+        marker.style.setProperty('--stage-position', (stage.start / maximum * 100) + '%');
+        return marker;
+      }));
+    }
+  }
+  const unavailable = String(active.state === 'starting' || maximum === 0);
+  if (slider.getAttribute('aria-disabled') !== unavailable) {
+    slider.setAttribute('aria-disabled', unavailable);
+  }
+  if (!expanded || timelineDrag) return;
+  slider.valueAsNumber = Math.min(Math.floor(position), maximum);
+  showTimeline(position);
+}
+
 function updateClock() {
   if (!active) return;
   const position = active.state === 'playing' ? deck.position() : active.offset;
   const label = remainingText(active.end - position);
   if ($('#countdown').textContent !== label) $('#countdown').textContent = label;
   if ($('#mini-time').textContent !== label) $('#mini-time').textContent = label;
-  if (active.plan.trajectory && expanded && !journeyPanel.hidden && !scrubbing) {
-    journeySeek.value = position;
-    $('#journey-current-time').textContent = remainingText(position);
-    journeyGraph.update(position);
-    frequencyReadout(journeyPanel, active.plan.trajectory, position, deck.tuningOffsets());
-  }
+  updateTimeline(position);
+  scope.refreshFrequencies();
   const stage = stageProgress(active.plan, position);
   const hasStages = !!stage && stage.count > 1;
   stageLabel.hidden = nextStage.hidden = previousStage.hidden = !hasStages;
@@ -445,10 +497,11 @@ function renderPlayer() {
   $('#session-title').textContent = $('#mini-title').textContent = title;
   $('#open-player').setAttribute('aria-label', 'Open player for ' + playbackName(config));
   const mode = playbackMode(config);
-  journeyPanel.hidden = !plan.trajectory || mode === 'ambience';
+  const showSessionTimeline = !plan.trajectory || mode === 'ambience';
+  if (journeyPanel.hidden !== showSessionTimeline) markedPlan = null;
+  journeyPanel.hidden = showSessionTimeline;
+  sessionTimeline.hidden = !showSessionTimeline;
   if (!journeyPanel.hidden) {
-    journeySeek.max = active.end;
-    journeySeek.disabled = state === 'starting';
     const singleTone = mode === 'mono';
     $('#journey-pitch-metric').hidden = !singleTone;
     $('#journey-beat-metrics').hidden = singleTone;
@@ -484,7 +537,7 @@ function renderPlayer() {
   voiceLevel.value = config.voiceLevel;
   volume.value = config.level;
   $('#level-value').textContent = config.level + '%';
-  scope.update(playing && expanded ? deck.waveform() : null, state);
+  scope.update(playing && expanded ? deck.waveform() : null, state, journeyPanel.hidden);
   updateClock();
   if (navigator.mediaSession) {
     navigator.mediaSession.playbackState = state === 'playing' ? 'playing' : 'paused';
@@ -520,7 +573,7 @@ function finishSession(message, focus = true, immediately = false, playQueued = 
   }
   deck.stop(immediately, true);
   active = null;
-  scrubbing = false;
+  timelineDrag = null;
   expanded = false;
   for (const dialog of player.querySelectorAll('dialog[open]')) dialog.close();
   scope.update(null);
@@ -603,7 +656,7 @@ async function unlockAudio(backgroundPlayback = false) {
   }
 }
 
-async function begin() {
+async function begin(seekFrom) {
   const currentRequest = ++request;
   active.state = 'starting';
   renderPlayer();
@@ -620,7 +673,7 @@ async function begin() {
     const plan = session.end === session.plan.duration ? session.plan : {
       ...session.plan, duration: session.end, fadeStart: Math.min(session.plan.fadeStart, session.end - 2),
     };
-    deck.play(session.config, plan, session.offset, session.clips);
+    deck.play(session.config, plan, session.offset, session.clips, undefined, false, plan.duration, seekFrom);
     active.runFrom = active.offset;
     active.state = 'playing';
     const name = playbackName(active.config);
@@ -755,19 +808,44 @@ $('#browse').addEventListener('click', () => {
   setChoice(libraryFilter, homeMode === 'journey' ? 'journey' : 'all');
   go('library');
 });
-journeySeek.addEventListener('input', () => {
-  if (!active?.plan.trajectory) return;
-  scrubbing = true;
-  const position = Number(journeySeek.value);
-  journeyGraph.update(position);
-  $('#journey-current-time').textContent = remainingText(position);
-  frequencyReadout(journeyPanel, active.plan.trajectory, position, deck.tuningOffsets());
+function seekTimeline(slider) {
+  if (!jumpTo(slider.valueAsNumber)) updateClock();
+}
+
+function finishTimelineDrag(drag, commit) {
+  // Range controls can emit change before release. Commit after the gesture.
+  requestAnimationFrame(() => {
+    if (timelineDrag !== drag) return;
+    timelineDrag = null;
+    if (commit && drag.slider.valueAsNumber !== drag.start) seekTimeline(drag.slider);
+    else updateClock();
+  });
+}
+
+for (const slider of [sessionSeek, journeySeek]) {
+  slider.addEventListener('pointerdown', event => {
+    if (!event.isPrimary || event.button !== 0 || active?.state === 'starting') return;
+    timelineDrag = { slider, pointerId: event.pointerId, start: slider.valueAsNumber };
+  });
+  slider.addEventListener('input', () => {
+    if (!active) return;
+    if (active.state === 'starting') updateClock();
+    else showTimeline(slider.valueAsNumber, true);
+  });
+  slider.addEventListener('change', () => {
+    if (!timelineDrag) seekTimeline(slider);
+  });
+}
+window.addEventListener('pointerup', event => {
+  if (timelineDrag?.pointerId === event.pointerId) finishTimelineDrag(timelineDrag, true);
 });
-journeySeek.addEventListener('change', () => {
-  scrubbing = false;
-  if (active) jumpTo(Math.min(Number(journeySeek.value), active.end - .01));
+window.addEventListener('pointercancel', event => {
+  if (timelineDrag?.pointerId === event.pointerId) finishTimelineDrag(timelineDrag, false);
 });
-journeySeek.addEventListener('pointercancel', () => { scrubbing = false; updateClock(); });
+window.addEventListener('blur', () => {
+  if (timelineDrag) finishTimelineDrag(timelineDrag, false);
+});
+
 $('#add-home').addEventListener('click', () => {
   homeSearch.value = '';
   $('#home-picker-status').textContent = '';
@@ -827,7 +905,7 @@ sleep.addEventListener('change', () => {
   if (!active || active.state === 'starting') return;
   const position = activePosition();
   active.end = sleep.value === '0' ? active.plan.duration : Math.min(active.plan.duration, position + Number(sleep.value) * 60);
-  jumpTo(position);
+  jumpTo(position, false);
 });
 $('#queue-add').addEventListener('click', () => {
   const selected = queueCandidates().find(item => item.id === queueSelect.value);
@@ -935,4 +1013,3 @@ if ('serviceWorker' in navigator) {
 }
 
 requireListeningCheck();
-

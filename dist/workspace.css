@@ -78,27 +78,25 @@
   #player {
     display: grid;
     grid-template-columns: minmax(13.5rem, .72fr) minmax(0, 1.6fr);
-    grid-template-areas: 'title title' 'transport journey' 'adjustments journey' 'adjustments waveforms';
-    grid-template-rows: auto auto auto 1fr;
+    grid-template-areas: 'title title' 'transport visuals' 'adjustments visuals';
+    grid-template-rows: auto auto 1fr;
     gap: clamp(.45rem, 1.45vh, 1rem) clamp(.85rem, 2vw, 1.6rem);
     align-items: start;
   }
-  #player:has(#journey-playback[hidden]) {
-    grid-template-areas: 'title title' 'transport waveforms' 'adjustments waveforms';
-    grid-template-rows: auto auto 1fr;
-  }
+
   #player > .view-header { grid-area: title; margin: 0; }
   #player > .player-transport { grid-area: transport; padding: clamp(.75rem, 2.6vh, 1.6rem) .65rem; }
   #player .timer { font-size: clamp(2.6rem, 7vw, 4.7rem); }
   #playback-note { max-height: min(18vh, 6rem); overflow: auto; }
   .player-adjustments { display: block; grid-area: adjustments; min-width: 0; }
   #player .slider output { min-width: 2.5rem; }
-  #journey-playback { grid-area: journey; margin: 0; min-width: 0; }
+  .player-visuals { grid-area: visuals; min-width: 0; }
+  #journey-playback, #player-timeline { margin: 0 0 .85rem; }
   #journey-playback h3 { margin: 0 0 .4rem; }
   #journey-player-plot { height: clamp(6.5rem, 23dvh, 19rem); margin-block: .38rem; }
-  #player #scope { grid-area: waveforms; margin: 0; padding: 0; min-width: 0; }
+  #player #scope { position: relative; margin: 0; padding: 0; min-width: 0; }
   #player #scope > summary { min-height: 2.35rem; padding: .45rem 0; }
-  #player #scope[open] > summary { padding-inline-end: 12.5rem; }
+  #player #scope[open]:has(#scope-live:checked) > summary { padding-inline-end: 12.5rem; }
   #player .scope-controls { position: absolute; inset: 0 0 auto auto; max-width: none; margin: 0; }
   #scope .scope-controls .field { grid-template-columns: auto 7rem; justify-content: start; align-items: center; gap: .55rem; }
   #scope .choice-trigger { min-height: 2.2rem; padding-block: .3rem; }

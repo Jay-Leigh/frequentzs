@@ -1,5 +1,5 @@
 import { trackIndex, trackValue, trajectoryPhase } from './journey.mjs';
-import { glideValue, playbackMode } from './presets.mjs';
+import { frequencyAt, glideValue, playbackMode } from './presets.mjs';
 import { BACKGROUNDS, channelsFromCentre, DEFAULT_GLIDE_SECONDS } from './sessions.mjs';
 
 const START_FADE = 0.22;
@@ -68,13 +68,7 @@ function softBells(context) {
 }
 
 function automateFrequency(param, stages, channel, offset, start) {
-  const currentIndex = stages.findLastIndex(stage => stage.start <= offset);
-  const current = stages[currentIndex];
-  const previous = stages[currentIndex - 1];
-  param.value = current[channel];
-  if (previous && offset < current.start + current.glide) {
-    param.value = glideValue(previous[channel], current[channel], (offset - current.start) / current.glide);
-  }
+  param.setValueAtTime(frequencyAt(stages, offset, channel), start);
 
   for (let index = 1; index < stages.length; index++) {
     const stage = stages[index];
@@ -82,7 +76,7 @@ function automateFrequency(param, stages, channel, offset, start) {
     if (end <= offset) continue;
     if (stages[index - 1][channel] === stage[channel]) continue;
     if (stage.glide === 0) {
-      param.setValueAtTime(stage[channel], start + stage.start - offset);
+      param.setValueAtTime(stage[channel], start + (stage.start - offset));
       continue;
     }
     const begin = Math.max(stage.start, offset);
@@ -90,7 +84,7 @@ function automateFrequency(param, stages, channel, offset, start) {
       const position = begin + (end - begin) * frame / (CURVE_POINTS - 1);
       return glideValue(stages[index - 1][channel], stage[channel], (position - stage.start) / stage.glide);
     });
-    param.setValueCurveAtTime(values, start + begin - offset, end - begin);
+    param.setValueCurveAtTime(values, start + (begin - offset), end - begin);
   }
 }
 
@@ -161,9 +155,9 @@ function scheduleTrack(param, points, offset, until, start, scale = value => val
   param.setValueAtTime(scale(trackValue(points, offset, index)), start);
   for (; index < points.length && points[index].time < until; index++) {
     const point = points[index];
-    param.linearRampToValueAtTime(scale(point.value), start + point.time - offset);
+    param.linearRampToValueAtTime(scale(point.value), start + (point.time - offset));
   }
-  if (until > offset) param.linearRampToValueAtTime(scale(trackValue(points, until, index)), start + until - offset);
+  if (until > offset) param.linearRampToValueAtTime(scale(trackValue(points, until, index)), start + (until - offset));
 }
 
 function getShift(config, plan, mode, rate) {
@@ -280,7 +274,7 @@ export class AudioDeck {
     }
   }
 
-  play(config, plan, offset, layers = {}, lead = 0.03, alignPhase = false, renderUntil = plan.duration) {
+  play(config, plan, offset, layers = {}, lead = 0.03, alignPhase = false, renderUntil = plan.duration, seekFrom = []) {
     const context = this.context;
     const mode = playbackMode(config);
     const shift = getShift(config, plan, mode, context.sampleRate);
@@ -295,6 +289,8 @@ export class AudioDeck {
     const nodes = [master];
     const probes = [];
     const toneLevels = [];
+    const frequencies = [];
+    const seekGlide = Math.min(DEFAULT_GLIDE_SECONDS, (plan.duration - offset) / 2);
     const shifts = [];
     const segments = voiceSegments(plan.voice, layers.voice?.duration ?? 0, offset, plan.duration);
     const volume = context.createGain();
@@ -361,8 +357,19 @@ export class AudioDeck {
       const level = context.createGain();
       level.gain.value = (config.toneLevel ?? 100) / 100;
       gain.gain.value = mode === 'monaural' ? TONE_GAIN / 2 : TONE_GAIN;
-      if (track) scheduleTrack(tone.frequency, track, offset, renderUntil, start);
-      else automateFrequency(tone.frequency, plan.stages, channel, offset, start);
+      const from = seekFrom[index];
+      const glide = from === undefined ? 0 : seekGlide;
+      const resumeAt = offset + glide;
+      const target = track ? trackValue(track, resumeAt) : frequencyAt(plan.stages, resumeAt, channel);
+      tone.frequency.value = from === undefined ? target : from - shift[index];
+      if (glide > 0) {
+        const values = Float32Array.from({ length: CURVE_POINTS }, (_, frame) =>
+          glideValue(from - shift[index], target, frame / (CURVE_POINTS - 1)));
+        tone.frequency.setValueCurveAtTime(values, start, glide);
+      }
+      if (track) scheduleTrack(tone.frequency, track, resumeAt, renderUntil, start + glide);
+      else automateFrequency(tone.frequency, plan.stages, channel, resumeAt, start + glide);
+      frequencies.push(tone.frequency);
       const tuning = context.createConstantSource();
       tuning.offset.value = shift[index];
       tuning.connect(tone.frequency);
@@ -405,7 +412,7 @@ export class AudioDeck {
     const graph = {
       start, end, offset, duration: plan.duration, master, volume, sources, nodes, probes, mode,
       stopGain: envelope.offset, sampleRate: context.sampleRate, kind: 'session',
-      toneLevels, shifts, voiceLevel, plan, tuningRamp: { from: shift, to: shift, start, end: start },
+      toneLevels, frequencies, shifts, voiceLevel, plan, tuningRamp: { from: shift, to: shift, start, end: start },
       ambience: layers.ambience, backgroundSound: 'none', background: null,
       monoBackgroundProbe: alwaysCombined ? null : combinedProbe,
       waveform: { mode, sampleRate: context.sampleRate, probes },
@@ -468,6 +475,13 @@ export class AudioDeck {
     const graph = this.graph;
     if (!graph || graph.kind !== 'session') return 0;
     return graph.offset + Math.max(0, Math.min(graph.end, this.context.currentTime) - graph.start);
+  }
+
+  currentFrequencies() {
+    const graph = this.graph;
+    if (graph?.kind !== 'session') return [];
+    const shifts = this.tuningOffsets();
+    return graph.frequencies.map((param, index) => param.value + shifts[index]);
   }
 
   timeUntilEnd() {

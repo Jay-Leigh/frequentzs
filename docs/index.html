@@ -363,22 +363,6 @@
           <button id="next-stage" type="button" data-icon="next" hidden>Next stage</button>
         </div>
       </div>
-      <section id="journey-playback" aria-labelledby="journey-play-title" hidden>
-        <h3 id="journey-play-title">Beat trajectory</h3>
-        <dl id="journey-pitch-metric" class="journey-readout" hidden>
-          <div><dt>Pitch · Hz</dt><dd data-hz="pitch">—</dd></div>
-        </dl>
-        <div id="journey-beat-metrics" class="journey-metrics">
-          <dl class="journey-readout">
-            <div><dt>Left · Hz</dt><dd data-hz="left">—</dd></div>
-            <div><dt>Beat · Hz</dt><dd data-hz="beat">—</dd></div>
-            <div><dt>Right · Hz</dt><dd data-hz="right">—</dd></div>
-          </dl>
-          <p class="journey-details"><span>Centre <span data-hz="centre">—</span> Hz</span><span>Programmed band <span data-band>—</span></span></p>
-        </div>
-        <canvas id="journey-player-plot" class="journey-plot" aria-label="Programmed audio beat over time"></canvas>
-        <label class="journey-scrubber" for="journey-seek"><span>Timeline <output id="journey-current-time">00:00</output></span><input id="journey-seek" type="range" min="0" step=".01" value="0"></label>
-      </section>
       <div class="player-adjustments">
         <button id="sound-fallback" type="button" hidden>Resume with sound only</button>
         <div class="action-strip" aria-label="Player tools">
@@ -439,18 +423,58 @@
           <p class="hint" id="tune-status"></p>
         </div>
       </dialog>
-      <details id="scope" open>
-        <summary>Live waveforms</summary>
-        <div class="scope-controls"><label class="field">Time window
-          <select id="scope-window">
-            <option value="12">12 ms</option>
-            <option value="50">50 ms</option>
-            <option value="400">400 ms</option>
-          </select>
-        </label></div>
-        <div id="scope-traces"></div>
-        <p class="hint" id="scope-caption"></p>
-      </details>
+      <div class="player-visuals">
+        <section id="journey-playback" aria-labelledby="journey-play-title" hidden>
+          <h3 id="journey-play-title">Beat trajectory</h3>
+          <dl id="journey-pitch-metric" class="journey-readout" hidden>
+            <div><dt>Pitch · Hz</dt><dd data-hz="pitch">—</dd></div>
+          </dl>
+          <div id="journey-beat-metrics" class="journey-metrics">
+            <dl class="journey-readout">
+              <div><dt>Left · Hz</dt><dd data-hz="left">—</dd></div>
+              <div><dt>Beat · Hz</dt><dd data-hz="beat">—</dd></div>
+              <div><dt>Right · Hz</dt><dd data-hz="right">—</dd></div>
+            </dl>
+            <p class="journey-details"><span>Centre <span data-hz="centre">—</span> Hz</span><span>Programmed band <span data-band>—</span></span></p>
+          </div>
+          <div class="journey-scrub-plot">
+            <canvas id="journey-player-plot" class="journey-plot" aria-label="Programmed audio beat over time"></canvas>
+            <div class="journey-scrub-area">
+              <input id="journey-seek" type="range" min="0" max="0" step="1" value="0" aria-label="Journey timeline">
+            </div>
+          </div>
+          <output id="journey-current-time" class="plot-time" for="journey-seek" aria-live="off">00:00</output>
+        </section>
+        <div class="journey-scrubber" id="player-timeline">
+          <div class="journey-time-row">
+            <label for="session-seek">Timeline</label>
+            <output id="session-current-time" for="session-seek" aria-live="off">00:00</output>
+          </div>
+          <input id="session-seek" type="range" min="0" max="0" step="1" value="0">
+          <div id="session-markers" aria-hidden="true"></div>
+        </div>
+        <details id="scope" open>
+          <summary>Waveform</summary>
+          <dl id="scope-frequencies" hidden>
+            <div><dt id="scope-first-label">Tone</dt><dd id="scope-first-hz"></dd></div>
+            <div id="scope-second-tone" hidden><dt id="scope-second-label">Tone 2</dt><dd id="scope-second-hz"></dd></div>
+            <div id="scope-beat" hidden><dt>Beat difference</dt><dd id="scope-beat-hz"></dd></div>
+          </dl>
+          <p class="hint" id="scope-state" hidden></p>
+          <label class="scope-live-toggle"><input id="scope-live" type="checkbox" autocomplete="off"> Show live waveform</label>
+          <div id="scope-live-view" hidden>
+            <div class="scope-controls"><label class="field">Time window
+              <select id="scope-window">
+                <option value="12">12 ms</option>
+                <option value="50">50 ms</option>
+                <option value="400">400 ms</option>
+              </select>
+            </label></div>
+            <div id="scope-traces"></div>
+            <p class="hint" id="scope-caption"></p>
+          </div>
+        </details>
+      </div>
     </section>
 
     <p id="status" role="status" aria-atomic="true"></p>

@@ -22,6 +22,46 @@
 .journey-point input[readonly] { opacity: .7; }
 #journey-playback { margin-block: .75rem; }
 #journey-playback h3 { margin: .5rem 0; }
+#player-timeline { margin-block: .75rem; }
+.journey-time-row { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .25rem .75rem; }
+#session-seek { min-block-size: 2.75rem; accent-color: var(--accent); }
+.journey-scrub-plot { position: relative; }
+.journey-scrub-plot:focus-within { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: .65rem; }
+.journey-scrub-area {
+  position: absolute;
+  inset: 0 var(--plot-end, 52px) 0 var(--plot-start, 40px);
+}
+#journey-seek {
+  display: block;
+  width: var(--seek-width, 100%);
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  appearance: none;
+  opacity: 0;
+  touch-action: pan-y;
+}
+#journey-seek::-webkit-slider-thumb { appearance: none; width: 1px; }
+#journey-seek::-moz-range-thumb { width: 1px; border: 0; }
+.plot-time {
+  display: block;
+  color: var(--muted);
+  font-size: .83rem;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+#session-markers {
+  position: relative;
+  block-size: .4rem;
+  margin-inline: .5rem;
+}
+#session-markers:empty { display: none; }
+#session-markers span {
+  position: absolute;
+  inset-inline-start: var(--stage-position);
+  block-size: 100%;
+  border-inline-start: 2px solid;
+}
 @media (max-width: 24rem) {
   .journey-configuration { grid-template-columns: 1fr 1fr; }
   .journey-configuration > :last-child { grid-column: 1 / -1; }
