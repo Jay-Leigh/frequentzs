@@ -1,7 +1,8 @@
 const CACHE_PREFIX = 'frequent-zs-shell-';
-const CACHE_NAME = CACHE_PREFIX + '40';
+const RELEASE = '42';
+const CACHE_NAME = CACHE_PREFIX + RELEASE;
 const SHELL = [
-  './', './index.html', './studio-v2/player.mjs', './studio-v2/presets.mjs', './studio-v2/audio-deck.mjs', './studio-v2/scope.mjs',
+  './', './index.html', './studio-v2/boot.mjs', './studio-v2/player.mjs', './studio-v2/presets.mjs', './studio-v2/audio-deck.mjs', './studio-v2/scope.mjs',
   './studio-v2/session-editor.mjs', './studio-v2/dialogs.mjs', './studio-v2/icons.mjs', './studio-v2/sessions.mjs', './studio-v2/catalogue.mjs', './studio-v2/audio-assets.mjs',
   './studio-v2/voice-panel.mjs', './studio-v2/wav.mjs', './studio-v2/backup.mjs', './studio-v2/stage-table.mjs', './styles.css', './studio-v2.css',
   './interface.css', './panels.css', './journeys.css', './studio-v2/journey.mjs', './studio-v2/journey-ui.mjs', './app.webmanifest', './frequent-zs-icon.svg', './frequent-zs-192.png', './frequent-zs-512.png',
@@ -10,29 +11,61 @@ const SHELL = [
 ];
 const base = self.registration.scope;
 const shellURLs = new Set(SHELL.map(path => new URL(path, base).href));
+const indexURL = new URL('./index.html', base).href;
+
+async function pageRelease(response) {
+  if (!response.ok) return 0;
+  const html = await response.clone().text();
+  return Number(html.match(/<meta name="app-release" content="(\d+)">/)?.[1] ?? 0);
+}
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
     // Refuse a redirected sign-in page or partial installation.
-    const responses = await Promise.all(SHELL.map(async path => {
-      const request = new Request(new URL(path, base), { credentials: 'same-origin', cache: 'reload', redirect: 'error' });
+    const cacheFile = async path => {
+      const url = new URL(path, base);
+      const download = new URL(url);
+      download.searchParams.set('release', RELEASE);
+      const request = new Request(download, { credentials: 'same-origin', cache: 'reload', redirect: 'error' });
       const response = await fetch(request);
       if (!response.ok) throw Error('Unable to cache ' + path);
-      return [request, response];
-    }));
-    await Promise.all(responses.map(([request, response]) => cache.put(request, response)));
+      if (path === './' || path === './index.html') {
+        if (await pageRelease(response) !== Number(RELEASE)) {
+          throw Error('The page for this release is not available yet.');
+        }
+      }
+      await cache.put(url.href, response);
+    };
+    for (let index = 0; index < SHELL.length; index += 4) {
+      await Promise.all(SHELL.slice(index, index + 4).map(cacheFile));
+    }
     await self.skipWaiting();
   })());
 });
 
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
-    for (const key of await caches.keys()) {
+    const keys = await caches.keys();
+    const legacyUpdate = !self.location.search && keys.some(key =>
+      key.startsWith(CACHE_PREFIX) && Number(key.slice(CACHE_PREFIX.length)) <= 40);
+    for (const key of keys) {
       if (key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME) await caches.delete(key);
     }
     await self.clients.claim();
+    if (legacyUpdate) {
+      // Old pages cannot respond to an update message. Refresh only the foreground
+      // app window when the browser updates its legacy, unversioned registration.
+      const windows = await self.clients.matchAll({ type: 'window' });
+      const current = windows.find(client => client.focused && client.visibilityState === 'visible'
+        && [base, indexURL].includes(client.url.split(/[?#]/)[0]));
+      if (current) void current.navigate(current.url).catch(() => {});
+    }
   })());
+});
+
+self.addEventListener('message', event => {
+  if (event.data === 'app-release') event.ports[0]?.postMessage(RELEASE);
 });
 
 self.addEventListener('fetch', event => {
@@ -42,14 +75,18 @@ self.addEventListener('fetch', event => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
   url.search = '';
-  const isHome = url.href === base || url.href === new URL('./index.html', base).href;
+  const isHome = url.href === base || url.href === indexURL;
   if (!shellURLs.has(url.href) || (request.mode === 'navigate' && !isHome)) return;
 
   if (request.mode === 'navigate') {
-    event.respondWith(fetch(request).catch(async () => {
+    event.respondWith((async () => {
+      try {
+        const response = await fetch(request, { cache: 'no-cache' });
+        if (await pageRelease(response) >= Number(RELEASE)) return response;
+      } catch { /* The matching shell is available offline. */ }
       const cache = await caches.open(CACHE_NAME);
       return await cache.match(url.href) ?? Response.error();
-    }));
+    })());
     return;
   }
 

@@ -3,24 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="app-release" content="42">
   <meta name="theme-color" content="#000000">
   <meta name="description" content="Timed offline listening for winding down or focusing.">
   <link rel="icon" type="image/png" sizes="192x192" href="./frequent-zs-192.png">
   <link rel="icon" type="image/svg+xml" sizes="any" href="./frequent-zs-icon.svg">
   <link rel="apple-touch-icon" sizes="180x180" href="./frequent-zs-apple-180.png">
   <link rel="manifest" href="./app.webmanifest" crossorigin="use-credentials">
-  <link rel="stylesheet" href="./styles.css">
-  <link rel="stylesheet" href="./studio-v2.css">
-  <link rel="stylesheet" href="./interface.css">
-  <link rel="stylesheet" href="./panels.css">
-  <link rel="stylesheet" href="./journeys.css">
-  <link rel="stylesheet" href="./workspace.css">
-  <link rel="stylesheet" href="./listening.css">
-  <script type="module" src="./studio-v2/player.mjs"></script>
+  <style>html { color-scheme: dark; background: #000; color: #fff; font-family: system-ui, sans-serif; } [hidden] { display: none !important; } #app-startup { margin: 1rem; }</style>
+  <script type="module" src="./studio-v2/boot.mjs"></script>
   <title>FrequentZs</title>
 </head>
 <body>
-  <main>
+  <p id="app-startup" role="status">Loading FrequentZs…</p>
+  <main hidden>
     <header class="app-header">
       <h1 class="brand"><img src="./frequent-zs-icon.svg" alt="FrequentZs" width="48" height="48"></h1>
       <div class="header-tools">
@@ -453,8 +449,8 @@
           <input id="session-seek" type="range" min="0" max="0" step="1" value="0">
           <div id="session-markers" aria-hidden="true"></div>
         </div>
-        <details id="scope" open>
-          <summary>Waveform</summary>
+        <section id="scope" aria-labelledby="scope-title">
+          <h3 id="scope-title">Waveform</h3>
           <dl id="scope-frequencies" hidden>
             <div><dt id="scope-first-label">Tone</dt><dd id="scope-first-hz"></dd></div>
             <div id="scope-second-tone" hidden><dt id="scope-second-label">Tone 2</dt><dd id="scope-second-hz"></dd></div>
@@ -473,7 +469,7 @@
             <div id="scope-traces"></div>
             <p class="hint" id="scope-caption"></p>
           </div>
-        </details>
+        </section>
       </div>
     </section>
 

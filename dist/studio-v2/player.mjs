@@ -826,6 +826,12 @@ for (const slider of [sessionSeek, journeySeek]) {
   slider.addEventListener('pointerdown', event => {
     if (!event.isPrimary || event.button !== 0 || active?.state === 'starting') return;
     timelineDrag = { slider, pointerId: event.pointerId, start: slider.valueAsNumber };
+    if (slider === journeySeek) {
+      event.preventDefault();
+      slider.focus({ preventScroll: true });
+      slider.setPointerCapture(event.pointerId);
+      previewJourneyPointer(event);
+    }
   });
   slider.addEventListener('input', () => {
     if (!active) return;
@@ -836,6 +842,15 @@ for (const slider of [sessionSeek, journeySeek]) {
     if (!timelineDrag) seekTimeline(slider);
   });
 }
+function previewJourneyPointer(event) {
+  if (timelineDrag?.slider !== journeySeek || timelineDrag.pointerId !== event.pointerId) return;
+  const point = journeyGraph.coordinates(event);
+  if (!point) return;
+  journeySeek.valueAsNumber = Math.round(point.time);
+  showTimeline(journeySeek.valueAsNumber, true);
+}
+
+journeySeek.addEventListener('pointermove', previewJourneyPointer);
 window.addEventListener('pointerup', event => {
   if (timelineDrag?.pointerId === event.pointerId) finishTimelineDrag(timelineDrag, true);
 });
@@ -1004,12 +1019,6 @@ if (navigator.mediaSession) {
   for (const [action, handler] of Object.entries(handlers)) {
     try { navigator.mediaSession.setActionHandler(action, handler); } catch { /* Optional OS controls. */ }
   }
-}
-
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js').then(() => navigator.serviceWorker.ready).then(() => {
-    $('#offline-status').hidden = false;
-  }).catch(() => {});
 }
 
 requireListeningCheck();

@@ -200,11 +200,11 @@ details[open] > summary { color: var(--text); }
 #background-level legend { font-size: .85rem; }
 .player-tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); align-items: start; gap: .55rem; margin-top: .65rem; }
 .player-tools :is(#playback-tools, #mixer), #scope { margin: 0; padding: .3rem .65rem; border: 0; border-radius: .75rem; }
-.player-tools details[open], #scope[open] { padding-bottom: .65rem; }
+.player-tools details[open], #scope { padding-bottom: .65rem; }
 #mixer :is(#tuning-fields, .field) { max-width: 100%; }
 #tuning-fields { align-items: end; }
 #scope { margin-top: .65rem; }
-#scope > summary { padding-block: .35rem; }
+#scope-title { margin: 0; padding-block: .35rem; font-size: 1rem; }
 #scope-frequencies {
   display: flex;
   flex-wrap: wrap;
@@ -220,6 +220,7 @@ details[open] > summary { color: var(--text); }
   min-block-size: 2.75rem;
   font-size: .86rem;
   cursor: pointer;
+  touch-action: manipulation;
 }
 .scope-live-toggle input { accent-color: var(--accent); }
 #scope-traces canvas { background: var(--surface); }

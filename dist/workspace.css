@@ -95,8 +95,8 @@
   #journey-playback h3 { margin: 0 0 .4rem; }
   #journey-player-plot { height: clamp(6.5rem, 23dvh, 19rem); margin-block: .38rem; }
   #player #scope { position: relative; margin: 0; padding: 0; min-width: 0; }
-  #player #scope > summary { min-height: 2.35rem; padding: .45rem 0; }
-  #player #scope[open]:has(#scope-live:checked) > summary { padding-inline-end: 12.5rem; }
+  #player #scope-title { min-height: 2.35rem; padding: .45rem 0; }
+  #player #scope:has(#scope-live:checked) #scope-title { padding-inline-end: 12.5rem; }
   #player .scope-controls { position: absolute; inset: 0 0 auto auto; max-width: none; margin: 0; }
   #scope .scope-controls .field { grid-template-columns: auto 7rem; justify-content: start; align-items: center; gap: .55rem; }
   #scope .choice-trigger { min-height: 2.2rem; padding-block: .3rem; }

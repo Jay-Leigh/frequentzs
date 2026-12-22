@@ -37,7 +37,6 @@ h3 { margin: 1.25rem 0 .5rem; font-size: 1.075rem; }
 .glide-toggle { display: flex; align-items: center; gap: .375rem; min-height: 2.75rem; }
 .glide-toggle input { accent-color: #ddd; }
 #scope { margin-top: 1.25rem; padding-top: .7rem; }
-#scope > summary { padding-block: .6rem; font-weight: 650; cursor: pointer; }
 #scope-traces figure { margin: .75rem 0; }
 #scope-traces figcaption { color: var(--muted); font-size: .875rem; margin-bottom: .25rem; }
 #scope-traces canvas { display: block; width: 100%; height: 4rem; background: var(--surface); border-radius: .25rem; }

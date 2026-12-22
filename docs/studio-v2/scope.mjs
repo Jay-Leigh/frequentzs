@@ -66,19 +66,18 @@ function drawPanel(canvas, tracks, start, length, scale) {
 }
 
 export function setupScope(readFrequencies) {
-  const details = document.querySelector('#scope');
-  if (matchMedia('(min-width: 46rem) and (max-height: 34rem)').matches) details.open = false;
-  const live = details.querySelector('#scope-live');
-  const liveView = details.querySelector('#scope-live-view');
-  const readout = details.querySelector('#scope-frequencies');
-  const firstLabel = details.querySelector('#scope-first-label');
-  const secondLabel = details.querySelector('#scope-second-label');
-  const firstHz = details.querySelector('#scope-first-hz');
-  const secondHz = details.querySelector('#scope-second-hz');
-  const beatHz = details.querySelector('#scope-beat-hz');
-  const secondTone = details.querySelector('#scope-second-tone');
-  const beat = details.querySelector('#scope-beat');
-  const status = details.querySelector('#scope-state');
+  const scope = document.querySelector('#scope');
+  const live = scope.querySelector('#scope-live');
+  const liveView = scope.querySelector('#scope-live-view');
+  const readout = scope.querySelector('#scope-frequencies');
+  const firstLabel = scope.querySelector('#scope-first-label');
+  const secondLabel = scope.querySelector('#scope-second-label');
+  const firstHz = scope.querySelector('#scope-first-hz');
+  const secondHz = scope.querySelector('#scope-second-hz');
+  const beatHz = scope.querySelector('#scope-beat-hz');
+  const secondTone = scope.querySelector('#scope-second-tone');
+  const beat = scope.querySelector('#scope-beat');
+  const status = scope.querySelector('#scope-state');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
   live.checked = false;
@@ -99,7 +98,7 @@ export function setupScope(readFrequencies) {
   }
 
   function refreshFrequencies() {
-    if (!details.open || readout.hidden) return;
+    if (readout.hidden) return;
     const [first, second] = readFrequencies();
     if (first === undefined) return;
     const values = [[firstHz, first]];
@@ -116,7 +115,7 @@ export function setupScope(readFrequencies) {
   }
 
   function queue() {
-    if (!frame && graph && live.checked && details.open && !document.hidden) frame = requestAnimationFrame(draw);
+    if (!frame && graph && live.checked && !document.hidden) frame = requestAnimationFrame(draw);
   }
 
   function configureWindow() {
@@ -134,7 +133,7 @@ export function setupScope(readFrequencies) {
 
   function draw(now) {
     frame = 0;
-    if (!graph || !live.checked || !details.open || document.hidden) return;
+    if (!graph || !live.checked || document.hidden) return;
     if (now - lastFrame < DISPLAY_STEP_MS) {
       queue();
       return;
@@ -209,11 +208,6 @@ export function setupScope(readFrequencies) {
     }
   });
   timeWindow.addEventListener('change', configureWindow);
-  details.addEventListener('toggle', () => {
-    refreshFrequencies();
-    if (details.open) queue();
-    else stopDrawing();
-  });
   document.addEventListener('visibilitychange', () => document.hidden ? stopDrawing() : queue());
   return { update, refreshFrequencies };
 }
