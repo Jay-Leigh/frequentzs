@@ -6,7 +6,7 @@ test('replacing a background keeps the playback clock and shared volume', () => 
   const deck = new AudioDeck();
   const background = { duration: 8 };
   const graph = { kind: 'session', backgroundSound: 'none', start: 10, end: 40, offset: 4, duration: 34,
-    volume: {}, sources: [], nodes: [], ambience: background };
+    volume: {}, sources: [], nodes: [] };
   deck.graph = graph;
   const ramps = [];
   deck.context = {
@@ -28,7 +28,9 @@ test('replacing a background keeps the playback clock and shared volume', () => 
   assert.equal(deck.setBackground('rain'), true);
   const rain = graph.background.source;
   assert.deepEqual(rain.started, [16, 2]);
-  assert.equal(deck.setBackground('file'), true);
+  assert.equal(deck.setBackground('file'), false);
+  assert.equal(deck.setBackground('file', true, background), true);
+  assert.equal(graph.ambience, background);
   assert.ok(rain.stoppedAt.at(-1) > 16 && rain.stoppedAt.at(-1) < 17);
   assert.deepEqual(ramps.map(parameters => parameters[0]), [1, 1, 0]);
   rain.onended();

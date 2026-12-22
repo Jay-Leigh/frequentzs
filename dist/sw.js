@@ -1,13 +1,19 @@
 const CACHE_PREFIX = 'frequent-zs-shell-';
-const RELEASE = '42';
+const RELEASE = '47';
 const CACHE_NAME = CACHE_PREFIX + RELEASE;
 const SHELL = [
-  './', './index.html', './studio-v2/boot.mjs', './studio-v2/player.mjs', './studio-v2/presets.mjs', './studio-v2/audio-deck.mjs', './studio-v2/scope.mjs',
+  './', './index.html', './studio-v2/boot.mjs', './studio-v2/player.mjs', './studio-v2/presets.mjs', './studio-v2/audio-deck.mjs', './studio-v2/audio-scheduling.mjs', './studio-v2/scope.mjs',
   './studio-v2/session-editor.mjs', './studio-v2/dialogs.mjs', './studio-v2/icons.mjs', './studio-v2/sessions.mjs', './studio-v2/catalogue.mjs', './studio-v2/audio-assets.mjs',
   './studio-v2/voice-panel.mjs', './studio-v2/wav.mjs', './studio-v2/backup.mjs', './studio-v2/stage-table.mjs', './styles.css', './studio-v2.css',
   './interface.css', './panels.css', './journeys.css', './studio-v2/journey.mjs', './studio-v2/journey-ui.mjs', './app.webmanifest', './frequent-zs-icon.svg', './frequent-zs-192.png', './frequent-zs-512.png',
   './frequent-zs-apple-180.png', './frequent-zs-maskable-512.png', './workspace.css', './studio-v2/choices.mjs',
   './studio-v2/listening-check.mjs', './listening.css',
+  './studio-v2/nature.mjs', './studio-v2/nature-catalogue.mjs', './studio-v2/nature-editor.mjs', './studio-v2/output-ceiling.mjs',
+  './studio-v2/ceiling-worklet.js', './nature/birds-chord.mp3', './nature/birds-field.mp3', './nature/brook-chord.mp3',
+  './nature/brook-field.mp3', './nature/credits.txt', './nature/drops-chord.mp3', './nature/drops-field.mp3',
+  './nature/fire-chord.mp3', './nature/fire-field.mp3', './nature/rain-chord.mp3', './nature/rain-field.mp3',
+  './nature/thunder-chord.mp3', './nature/thunder-field.mp3', './nature/waterfall-chord.mp3', './nature/waterfall-field.mp3',
+  './nature/waves-chord.mp3', './nature/waves-field.mp3', './nature/wind-chord.mp3', './nature/wind-field.mp3',
 ];
 const base = self.registration.scope;
 const shellURLs = new Set(SHELL.map(path => new URL(path, base).href));

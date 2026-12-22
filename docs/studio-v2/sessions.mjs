@@ -1,3 +1,4 @@
+import { NATURE_BACKGROUNDS, natureAsset, validatePitch, validateSoundChanges } from './nature.mjs';
 import { validateJourney } from './journey.mjs';
 
 export const MAX_STAGES = 64;
@@ -6,7 +7,7 @@ export const MAX_FILE_BYTES = 128 * 1024;
 export const DEFAULT_GLIDE_SECONDS = 5;
 export const DEFAULT_DIFFERENCE_HZ = 6;
 export const MODES = { mono: 'Single tone', binaural: 'Binaural · one tone per ear', monaural: 'Mixed tones · both tones in each ear', ambience: 'Background only' };
-export const BACKGROUNDS = { pink: 'Pink noise', white: 'White noise', brown: 'Brown noise', rain: 'Soft rain', breeze: 'Gentle breeze', bells: 'Soft bells', file: 'Audio file', none: 'None' };
+export const BACKGROUNDS = { pink: 'Pink noise', white: 'White noise', brown: 'Brown noise', rain: 'Soft rain', breeze: 'Gentle breeze', bells: 'Soft bells', ...NATURE_BACKGROUNDS, file: 'Audio file', none: 'None' };
 export const MAX_CLIP_SECONDS = 180;
 export const LISTENING_CATEGORIES = {
   sleep: 'Sleep', body: 'Body', mind: 'Mind', spirit: 'Spirit', focus: 'Focus & Study',
@@ -89,7 +90,9 @@ export function validateSession(candidate) {
   if (!Object.hasOwn(MODES, mode)) throw Error('Choose a tone mode.');
   if (!legacyWaveforms.includes(waveform)) throw Error('This session has an unknown waveform.');
   if (!Object.hasOwn(BACKGROUNDS, background)) throw Error('Choose a background sound.');
-  if (mode === 'ambience' && background === 'none' && !candidate.voice) throw Error('Choose a background sound or voice for a background-only session.');
+  const natureTone = candidate.natureTone ?? 'sine';
+  if (natureTone !== 'sine' && !natureAsset(natureTone, true)) throw Error('Choose a valid tone sound.');
+  const tonePitch = validatePitch(candidate.tonePitch ?? 0);
   if (!Number.isFinite(cutoff) || cutoff < 100 || cutoff > 12000) throw Error('The background filter must be between 100 and 12,000 Hz.');
   const journey = candidate.journey ? validateJourney(candidate.journey, mode) : null;
   let stages;
@@ -123,6 +126,13 @@ export function validateSession(candidate) {
   if (journey && repeats !== 1) throw Error('Queue another copy to repeat a journey.');
   const total = sessionDuration({ stages, repeats, journey });
   if (total > MAX_SECONDS) throw Error('A session can be up to 24 hours.');
+  const soundChanges = validateSoundChanges(candidate.soundChanges, total, BACKGROUNDS);
+  const canPlayBackground = candidate.backgroundEnabled !== false
+    && (background !== 'none' || soundChanges.some(change => change.background && change.background !== 'none'));
+  const hasNature = natureTone !== 'sine' || soundChanges.some(change => change.tone && change.tone !== 'sine');
+  if (mode === 'ambience' && !hasNature && !canPlayBackground && !candidate.voice) {
+    throw Error('Choose a sound or voice for a background-only session.');
+  }
   if (!Number.isFinite(fadeSeconds) || fadeSeconds < 0 || fadeSeconds > Math.min(total, 120)) {
     throw Error('Set the final fade to 0–120 seconds, within the session duration.');
   }
@@ -133,6 +143,10 @@ export function validateSession(candidate) {
     if (categories.length) validated.categories = categories;
   }
   if (repeats > 1) validated.repeats = repeats;
+  if (natureTone !== 'sine') validated.natureTone = natureTone;
+  if (tonePitch) validated.tonePitch = tonePitch;
+  if (soundChanges.length) validated.soundChanges = soundChanges;
+  if (candidate.backgroundEnabled === false) validated.backgroundEnabled = false;
   if (background === 'file') validated.ambience = validateAsset(candidate.ambience);
   if (candidate.voice) validated.voice = validateVoice(candidate.voice, total);
   if (typeof candidate.script === 'string' && candidate.script.trim()) validated.script = candidate.script.slice(0, 4000);

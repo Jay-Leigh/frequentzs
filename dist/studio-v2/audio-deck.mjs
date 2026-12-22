@@ -1,12 +1,14 @@
-import { trackIndex, trackValue, trajectoryPhase } from './journey.mjs';
-import { frequencyAt, glideValue, playbackMode } from './presets.mjs';
+import { natureAsset, soundRoutes } from './nature.mjs';
+import { connectSource, controlSine, scheduleOscillator, scheduleSampleRoutes, scheduleTrack,
+  scheduleVoice, scheduleVoiceDuck, setPercent, startEnvelope, voiceSegments } from './audio-scheduling.mjs';
+import { connectOutputCeiling } from './output-ceiling.mjs';
+import { playbackMode } from './presets.mjs';
 import { BACKGROUNDS, channelsFromCentre, DEFAULT_GLIDE_SECONDS } from './sessions.mjs';
 
-const START_FADE = 0.22;
+export { phaseCycles, voiceSegments } from './audio-scheduling.mjs';
+
 const STOP_FADE = 0.035;
-const MASTER_GAIN = 0.22;
 const TONE_GAIN = 0.14;
-const CURVE_POINTS = 128;
 const BACKGROUND_FADE = 0.18;
 
 function noiseBuffer(context, colour) {
@@ -67,99 +69,6 @@ function softBells(context) {
   return buffer;
 }
 
-function automateFrequency(param, stages, channel, offset, start) {
-  param.setValueAtTime(frequencyAt(stages, offset, channel), start);
-
-  for (let index = 1; index < stages.length; index++) {
-    const stage = stages[index];
-    const end = stage.start + stage.glide;
-    if (end <= offset) continue;
-    if (stages[index - 1][channel] === stage[channel]) continue;
-    if (stage.glide === 0) {
-      param.setValueAtTime(stage[channel], start + (stage.start - offset));
-      continue;
-    }
-    const begin = Math.max(stage.start, offset);
-    const values = Float32Array.from({ length: CURVE_POINTS }, (_, frame) => {
-      const position = begin + (end - begin) * frame / (CURVE_POINTS - 1);
-      return glideValue(stages[index - 1][channel], stage[channel], (position - stage.start) / stage.glide);
-    });
-    param.setValueCurveAtTime(values, start + (begin - offset), end - begin);
-  }
-}
-
-export function phaseCycles(stages, channel, position) {
-  let cycles = 0;
-  for (const [index, stage] of stages.entries()) {
-    const elapsed = Math.min(position, stages[index + 1]?.start ?? position) - stage.start;
-    if (elapsed <= 0) break;
-    const target = Math.fround(stage[channel]);
-    if (index === 0 || stage.glide === 0) {
-      cycles += elapsed * target;
-      continue;
-    }
-    const initial = stages[index - 1][channel];
-    const glide = Math.min(elapsed, stage.glide);
-    const interval = stage.glide / (CURVE_POINTS - 1);
-    for (let sample = 0; sample < CURVE_POINTS - 1 && sample * interval < glide; sample++) {
-      const fraction = sample / (CURVE_POINTS - 1);
-      const left = Math.fround(glideValue(initial, stage[channel], fraction));
-      const right = Math.fround(glideValue(initial, stage[channel], fraction + 1 / (CURVE_POINTS - 1)));
-      const used = Math.min(interval, glide - sample * interval);
-      cycles += used * (left + (right - left) * used / (2 * interval));
-    }
-    cycles += (elapsed - glide) * target;
-  }
-  return (cycles % 1 + 1) % 1;
-}
-
-function startEnvelope(param, start, offset, plan) {
-  const end = start + (plan.duration - offset);
-  const fade = start + Math.max(0, plan.fadeStart - offset);
-  const fadeInDone = Math.min(start + START_FADE, end);
-  const scale = time => Math.min(1, (end - time) / (plan.duration - plan.fadeStart));
-
-  param.setValueAtTime(0, start);
-  if (fade > start && fade < fadeInDone) {
-    param.linearRampToValueAtTime(MASTER_GAIN * (fade - start) / START_FADE, fade);
-  }
-  param.linearRampToValueAtTime(MASTER_GAIN * scale(fadeInDone), fadeInDone);
-  if (fade > fadeInDone) param.setValueAtTime(MASTER_GAIN, fade);
-  param.linearRampToValueAtTime(0, end);
-}
-
-function connectSource(context, source, gain, destination) {
-  const control = context.createGain();
-  control.gain.value = gain;
-  source.connect(control);
-  control.connect(destination);
-  return control;
-}
-
-export function voiceSegments(clip, bufferDuration, position, end) {
-  if (!clip) return [];
-  const length = Math.min(clip.trimEnd, bufferDuration) - clip.trimStart;
-  if (length <= 0) return [];
-  const segments = [];
-  for (let index = 0; index < clip.repeats; index++) {
-    const start = clip.start + index * (length + clip.gap);
-    const begin = Math.max(start, position);
-    const finish = Math.min(start + length, end);
-    if (finish > begin) segments.push({ begin, finish, from: clip.trimStart + begin - start });
-  }
-  return segments;
-}
-
-function scheduleTrack(param, points, offset, until, start, scale = value => value) {
-  let index = trackIndex(points, offset);
-  param.setValueAtTime(scale(trackValue(points, offset, index)), start);
-  for (; index < points.length && points[index].time < until; index++) {
-    const point = points[index];
-    param.linearRampToValueAtTime(scale(point.value), start + (point.time - offset));
-  }
-  if (until > offset) param.linearRampToValueAtTime(scale(trackValue(points, until, index)), start + (until - offset));
-}
-
 function getShift(config, plan, mode, rate) {
   if (mode === 'ambience') return [0, 0];
   const centre = config.shiftCentre ?? 0;
@@ -174,12 +83,6 @@ function getShift(config, plan, mode, rate) {
     throw Error('Audio shifts must keep every tone between 20 and ' + limit + ' Hz.');
   }
   return shifts;
-}
-
-function setPercent(param, level, time) {
-  if (!param) return;
-  param.cancelScheduledValues(time);
-  param.setTargetAtTime(level / 100, time, 0.03);
 }
 
 function createMobileMedia(context) {
@@ -309,6 +212,16 @@ export class AudioDeck {
       return gain;
     };
     const mixBus = automation(master, trajectory?.mix.master);
+    const balance = trajectory?.mix.balance;
+    const applyBalance = (gain, index) => {
+      const side = index === 0 ? 1 : -1;
+      scheduleTrack(gain.gain, balance, offset, renderUntil, start, value => 1 - Math.max(0, side * value) / 100);
+    };
+    const backgroundRoutes = soundRoutes(plan, 'background');
+    const toneRoutes = soundRoutes(plan, 'tone');
+    const sampledTone = toneRoutes.some(route => route.id !== 'sine');
+    const routeOptions = { offset, start, until: renderUntil, sources, nodes };
+    const nature = layers.nature ?? new Map();
 
     filter.type = 'lowpass';
     filter.frequency.value = plan.cutoff;
@@ -316,17 +229,7 @@ export class AudioDeck {
     highpass.frequency.value = 45;
     volume.gain.value = config.level / 100;
     volume.connect(highpass).connect(filter).connect(duck).connect(automation(mixBus, trajectory?.mix.background));
-    if (plan.voice?.duck) {
-      for (const { begin, finish } of segments) {
-        const inAt = start + begin - offset;
-        const outAt = start + finish - offset;
-        const ramp = Math.min(0.06, (outAt - inAt) / 3);
-        duck.gain.setValueAtTime(1, inAt);
-        duck.gain.linearRampToValueAtTime(0.5, inAt + ramp);
-        duck.gain.setValueAtTime(0.5, outAt - ramp);
-        duck.gain.linearRampToValueAtTime(1, outAt);
-      }
-    }
+    if (plan.voice?.duck) scheduleVoiceDuck(duck, segments, start, offset);
 
     const stereo = mode === 'binaural' ? context.createChannelMerger(2) : null;
     if (stereo) {
@@ -345,30 +248,13 @@ export class AudioDeck {
 
     for (const [index, channel] of channels.entries()) {
       const tone = context.createOscillator();
-      const track = trajectory?.[channel];
-      if ((alignPhase || track) && offset > 0) {
-        const phase = 2 * Math.PI * (track ? trajectoryPhase(track, offset) : phaseCycles(plan.stages, channel, offset));
-        tone.setPeriodicWave(context.createPeriodicWave(
-          new Float32Array([0, Math.sin(phase)]), new Float32Array([0, Math.cos(phase)]),
-          { disableNormalization: true },
-        ));
-      }
       const gain = context.createGain();
       const level = context.createGain();
       level.gain.value = (config.toneLevel ?? 100) / 100;
       gain.gain.value = mode === 'monaural' ? TONE_GAIN / 2 : TONE_GAIN;
-      const from = seekFrom[index];
-      const glide = from === undefined ? 0 : seekGlide;
-      const resumeAt = offset + glide;
-      const target = track ? trackValue(track, resumeAt) : frequencyAt(plan.stages, resumeAt, channel);
-      tone.frequency.value = from === undefined ? target : from - shift[index];
-      if (glide > 0) {
-        const values = Float32Array.from({ length: CURVE_POINTS }, (_, frame) =>
-          glideValue(from - shift[index], target, frame / (CURVE_POINTS - 1)));
-        tone.frequency.setValueCurveAtTime(values, start, glide);
-      }
-      if (track) scheduleTrack(tone.frequency, track, resumeAt, renderUntil, start + glide);
-      else automateFrequency(tone.frequency, plan.stages, channel, resumeAt, start + glide);
+      scheduleOscillator(context, tone, plan, channel, {
+        offset, start, renderUntil, alignPhase, seekFrequency: seekFrom[index], seekGlide, shift: shift[index],
+      });
       frequencies.push(tone.frequency);
       const tuning = context.createConstantSource();
       tuning.offset.value = shift[index];
@@ -376,13 +262,14 @@ export class AudioDeck {
       shifts.push(tuning.offset);
       toneLevels.push(level.gain);
       const speaker = context.createGain();
-      if (stereo && trajectory?.mix.balance) {
-        const side = index === 0 ? 1 : -1;
-        scheduleTrack(speaker.gain, trajectory.mix.balance, offset, renderUntil, start,
-          value => 1 - Math.max(0, side * value) / 100);
-      }
+      if (stereo && balance) applyBalance(speaker, index);
       const toneBus = automation(speaker, trajectory?.mix.tone);
-      tone.connect(gain).connect(level).connect(toneBus);
+      if (sampledTone) {
+        const sine = context.createGain();
+        controlSine(sine.gain, toneRoutes, offset, renderUntil, start);
+        tone.connect(gain).connect(level).connect(sine).connect(toneBus);
+        nodes.push(sine);
+      } else tone.connect(gain).connect(level).connect(toneBus);
       if (stereo) speaker.connect(stereo, 0, index);
       else speaker.connect(mixBus);
       const audibleTone = context.createGain();
@@ -402,20 +289,21 @@ export class AudioDeck {
       voiceLevel.connect(automation(mixBus, trajectory?.mix.voice));
       nodes.push(voiceLevel);
     }
-    const combinedProbe = mode !== 'binaural'
-      ? tap(master, mode === 'ambience' && !voiceLevel ? 'Background output' : 'Combined output') : null;
-    const alwaysCombined = mode !== 'mono' || !!voiceLevel;
+    const output = connectOutputCeiling(context, master, nodes, layers.ceilingReady);
+    const combinedProbe = mode !== 'binaural' || sampledTone
+      ? tap(output, mode === 'ambience' && !voiceLevel && !sampledTone ? 'Background output' : 'Combined output') : null;
+    const alwaysCombined = mode !== 'mono' || !!voiceLevel || sampledTone || backgroundRoutes.length > 1;
     if (combinedProbe && alwaysCombined) probes.push(combinedProbe);
 
     startEnvelope(envelope.offset, start, offset, plan);
-    master.connect(context.destination);
     const graph = {
       start, end, offset, duration: plan.duration, master, volume, sources, nodes, probes, mode,
       stopGain: envelope.offset, sampleRate: context.sampleRate, kind: 'session',
       toneLevels, frequencies, shifts, voiceLevel, plan, tuningRamp: { from: shift, to: shift, start, end: start },
-      ambience: layers.ambience, backgroundSound: 'none', background: null,
+      ambience: layers.ambience, backgroundSound: 'none', background: null, nature,
       monoBackgroundProbe: alwaysCombined ? null : combinedProbe,
-      waveform: { mode, sampleRate: context.sampleRate, probes },
+      waveform: { mode, sampleRate: context.sampleRate, probes,
+        sampleOnly: sampledTone && (mode === 'ambience' || toneRoutes.every(route => route.id !== 'sine')) },
     };
     this.graph = graph;
     envelope.onended = () => this.finish(graph);
@@ -424,22 +312,37 @@ export class AudioDeck {
       source.start(start);
       source.stop(end);
     }
-    this.setBackground(plan.background, false);
-    for (const { begin, finish, from } of segments) {
-      const at = start + begin - offset;
-      const length = finish - begin;
-      const ramp = Math.min(0.02, length / 3);
-      const source = context.createBufferSource();
-      source.buffer = layers.voice;
-      const edge = connectSource(context, source, 0, voiceLevel);
-      edge.gain.setValueAtTime(0, at);
-      edge.gain.linearRampToValueAtTime(1, at + ramp);
-      edge.gain.setValueAtTime(1, at + length - ramp);
-      edge.gain.linearRampToValueAtTime(0, at + length);
-      source.start(at, from, length);
-      sources.push(source);
-      nodes.push(edge);
+    if (backgroundRoutes.length > 1) {
+      scheduleSampleRoutes(context, backgroundRoutes, id => this.backgroundBuffer(id, graph), volume, routeOptions);
+    } else this.setBackground(plan.background, false);
+    if (sampledTone) {
+      const sampleLevel = context.createGain();
+      const sampleGain = context.createGain();
+      sampleLevel.gain.value = (config.toneLevel ?? 100) / 100;
+      sampleGain.gain.value = 0.24;
+      sampleGain.connect(sampleLevel);
+      const sampleBus = automation(mixBus, trajectory?.mix.tone);
+      if (balance) {
+        sampleLevel.channelCount = 2;
+        sampleLevel.channelCountMode = 'explicit';
+        const splitter = context.createChannelSplitter(2);
+        const merger = context.createChannelMerger(2);
+        sampleLevel.connect(splitter);
+        for (let index = 0; index < 2; index++) {
+          const speaker = context.createGain();
+          applyBalance(speaker, index);
+          splitter.connect(speaker, index);
+          speaker.connect(merger, 0, index);
+          nodes.push(speaker);
+        }
+        merger.connect(sampleBus);
+        nodes.push(splitter, merger);
+      } else sampleLevel.connect(sampleBus);
+      toneLevels.push(sampleLevel.gain);
+      nodes.push(sampleLevel, sampleGain);
+      scheduleSampleRoutes(context, toneRoutes, id => nature.get(natureAsset(id, true)), sampleGain, routeOptions);
     }
+    scheduleVoice(context, layers.voice, segments, voiceLevel, routeOptions);
   }
 
   checkStereo() {
@@ -493,17 +396,25 @@ export class AudioDeck {
     return this.graph?.waveform ?? null;
   }
 
-  setBackground(sound, fade = true) {
+  backgroundBuffer(sound, graph) {
+    if (sound === 'none') return null;
+    if (sound === 'file') return graph.ambience;
+    const asset = natureAsset(sound);
+    if (asset) return graph.nature.get(asset);
+    if (!this.buffers.has(sound)) {
+      const context = this.context;
+      this.buffers.set(sound, sound === 'bells' ? softBells(context) : noiseBuffer(context, sound));
+    }
+    return this.buffers.get(sound);
+  }
+
+  setBackground(sound, fade = true, ambience) {
     const graph = this.graph;
     if (graph?.kind !== 'session' || !Object.hasOwn(BACKGROUNDS, sound)) return false;
     if (sound === graph.backgroundSound) return true;
     const context = this.context;
-    let buffer = sound === 'file' ? graph.ambience : this.buffers.get(sound);
-    if (sound === 'file' && !buffer) return false;
-    if (sound !== 'none' && sound !== 'file' && !buffer) {
-      buffer = sound === 'bells' ? softBells(context) : noiseBuffer(context, sound);
-      this.buffers.set(sound, buffer);
-    }
+    const buffer = sound === 'file' && ambience ? ambience : this.backgroundBuffer(sound, graph);
+    if (sound !== 'none' && !buffer) return false;
     const at = fade ? Math.max(context.currentTime, graph.start) : graph.start;
     if (at >= graph.end) return false;
 
@@ -534,6 +445,7 @@ export class AudioDeck {
     if (graph.monoBackgroundProbe && (sound === 'none' || graph.backgroundSound === 'none')) {
       graph.waveform = { ...graph.waveform, probes: buffer ? [...graph.probes, graph.monoBackgroundProbe] : graph.probes };
     }
+    if (ambience) graph.ambience = ambience;
     graph.backgroundSound = sound;
     return true;
   }

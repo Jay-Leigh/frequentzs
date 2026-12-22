@@ -1,3 +1,4 @@
+import { natureAsset, soundRoutes, stitchNatureLoop } from './nature.mjs';
 import { MAX_CLIP_SECONDS } from './sessions.mjs';
 
 const DATABASE = 'frequent-zs-audio';
@@ -81,23 +82,42 @@ export async function registerClip(file, filename, recorded = false) {
   return entry;
 }
 
+export async function prepareNatureClip(context, asset, buffers) {
+  if (!asset || buffers.has(asset)) return;
+  const response = await fetch(asset);
+  if (!response.ok) throw Error('A nature sound could not be loaded.');
+  const buffer = await context.decodeAudioData(await response.arrayBuffer());
+  buffers.set(asset, stitchNatureLoop(context, buffer));
+}
+
+async function decodeClip(context, clip) {
+  const file = await getClip(clip.id);
+  if (!file) throw Error('Audio clip “' + clip.name + '” is missing on this device. Reattach it in the editor.');
+  let buffer;
+  try { buffer = await context.decodeAudioData(await file.arrayBuffer()); }
+  catch { throw Error('Audio clip “' + clip.name + '” could not be decoded.'); }
+  if (buffer.duration > MAX_CLIP_SECONDS + 0.001 || buffer.numberOfChannels > 2) {
+    throw Error('Audio clip “' + clip.name + '” exceeds the supported duration or channel count.');
+  }
+  return buffer;
+}
+
+export async function prepareAmbience(context, clip) {
+  return softenLoop(context, await decodeClip(context, clip));
+}
+
 export async function prepareClips(context, plan) {
-  const decode = async clip => {
-    const file = await getClip(clip.id);
-    if (!file) throw Error('Audio clip “' + clip.name + '” is missing on this device. Reattach it in the editor.');
-    let buffer;
-    try { buffer = await context.decodeAudioData(await file.arrayBuffer()); }
-    catch { throw Error('Audio clip “' + clip.name + '” could not be decoded.'); }
-    if (buffer.duration > MAX_CLIP_SECONDS + 0.001 || buffer.numberOfChannels > 2) {
-      throw Error('Audio clip “' + clip.name + '” exceeds the supported duration or channel count.');
-    }
-    return buffer;
-  };
-  const [ambience, voice] = await Promise.all([
-    plan.ambience ? decode(plan.ambience) : null,
-    plan.voice ? decode(plan.voice.asset) : null,
+  const nature = new Map();
+  const assets = new Set([
+    ...soundRoutes(plan, 'tone').map(route => natureAsset(route.id, true)),
+    ...soundRoutes(plan, 'background').map(route => natureAsset(route.id)),
   ]);
-  return { ambience: ambience ? softenLoop(context, ambience) : null, voice };
+  const [ambience, voice] = await Promise.all([
+    plan.background === 'file' && plan.ambience ? prepareAmbience(context, plan.ambience) : null,
+    plan.voice ? decodeClip(context, plan.voice.asset) : null,
+    ...Array.from(assets, asset => prepareNatureClip(context, asset, nature)),
+  ]);
+  return { ambience, voice, nature };
 }
 
 function softenLoop(context, source) {

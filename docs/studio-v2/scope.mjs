@@ -185,14 +185,15 @@ export function setupScope(readFrequencies) {
   }
 
   function update(next, state, showFrequencies = true) {
-    readout.hidden = !showFrequencies || !next || next.mode === 'ambience';
+    readout.hidden = !showFrequencies || !next || next.mode === 'ambience' || next.sampleOnly;
     if (next === graph && next) return;
     graph = next;
     const pair = graph?.mode === 'binaural' || graph?.mode === 'monaural';
     secondTone.hidden = beat.hidden = !pair;
     firstLabel.textContent = graph?.mode === 'binaural' ? 'Left tone' : pair ? 'Tone 1' : 'Tone';
     secondLabel.textContent = graph?.mode === 'binaural' ? 'Right tone' : 'Tone 2';
-    status.textContent = graph?.mode === 'ambience' ? 'Background audio only.'
+    status.textContent = graph?.sampleOnly ? 'Sampled chord playback.'
+      : graph?.mode === 'ambience' ? 'Background audio only.'
       : state === 'starting' ? 'Waiting for audio.'
       : state === 'paused' || state === 'interrupted' ? 'Audio is paused.' : '';
     status.hidden = !status.textContent;

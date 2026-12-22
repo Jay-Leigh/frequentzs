@@ -36,7 +36,8 @@ export function isHeadphones(output) {
 }
 
 export function hasTones(config) {
-  return playbackMode(config) !== 'ambience';
+  return playbackMode(config) !== 'ambience' || !!config.session?.natureTone
+    || !!config.session?.soundChanges?.some(change => change.tone && change.tone !== 'sine');
 }
 
 export function playbackMode(config) {
@@ -71,11 +72,16 @@ export function compilePlayback(config) {
   if (config.session) {
     const { session } = config;
     const duration = sessionDuration(session);
+    const background = session.backgroundEnabled === false ? 'none' : session.background;
+    const soundChanges = session.backgroundEnabled === false
+      ? session.soundChanges?.map(({ background, ...change }) => change)
+      : session.soundChanges;
+    const sounds = { background, soundChanges, natureTone: session.natureTone, tonePitch: session.tonePitch };
     if (session.journey) {
       return {
         duration, stages: [], trajectory: compileJourney(session.journey, session.mode),
         fadeStart: duration - Math.max(0.035, session.fadeSeconds),
-        background: session.background, cutoff: session.cutoff, voice: session.voice, ambience: session.ambience,
+        ...sounds, cutoff: session.cutoff, voice: session.voice, ambience: session.ambience,
       };
     }
     let seconds = 0;
@@ -90,7 +96,7 @@ export function compilePlayback(config) {
     return {
       duration, stages,
       fadeStart: duration - Math.max(0.035, session.fadeSeconds),
-      background: session.background,
+      ...sounds,
       cutoff: session.cutoff,
       voice: session.voice,
       ambience: session.ambience,

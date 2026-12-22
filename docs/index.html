@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="app-release" content="42">
+  <meta name="app-release" content="47">
   <meta name="theme-color" content="#000000">
   <meta name="description" content="Timed offline listening for winding down or focusing.">
   <link rel="icon" type="image/png" sizes="192x192" href="./frequent-zs-192.png">
@@ -187,6 +187,7 @@
         <div class="editor-sound">
           <label class="field">Session name <input type="text" name="title" maxlength="60" required></label>
           <div class="editor-grid">
+            <label class="field">Tone sound <select name="natureTone"></select></label>
             <label class="field">Tone mode <select name="mode"></select></label>
             <label class="field" id="frequency-choice">Frequency entry
               <select name="frequencyView">
@@ -196,6 +197,7 @@
               </select>
             </label>
             <label class="field">Background sound <select name="background"></select></label>
+            <label class="glide-toggle"><input type="checkbox" name="backgroundEnabled"> Background enabled</label>
             <label class="field">Output
               <select class="session-output">
                 <option value="speakers">Speakers</option>
@@ -203,6 +205,13 @@
               </select>
             </label>
           </div>
+          <details id="nature-options">
+            <summary>Sound changes and chord pitch</summary>
+            <label class="field">Starting chord pitch (semitones) <input name="tonePitch" type="number" min="-24" max="24" step="any" value="0"></label>
+            <div id="nature-cues"></div>
+            <button type="button" id="add-nature-cue">Add sound change</button>
+            <p class="hint"><a href="./nature/credits.txt">Nature recording credits</a></p>
+          </details>
           <div class="field-actions" id="ambient-file-field" hidden>
             <span class="file-name"><span>Background clip</span><span id="ambient-file-name" class="hint">Choose audio</span></span>
             <button type="button" data-file="ambient-file" data-icon="upload">Choose background clip</button>

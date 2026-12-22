@@ -219,10 +219,13 @@ export const JOURNEY_PRESETS = [
   ['reset', ['body', 'mind'], 'Stress Reset Journey', 900, [[0, 200], [650, 144], [900, 180]], [[0, 14], [250, 8], [660, 6.5], [900, 9]], 'rain'],
   ['creative', ['mind', 'focus'], 'Creative Flow Journey', 1800, [[0, 200], [1800, 215]], [[0, 10], [450, 6], [900, 10], [1350, 6.5], [1800, 10]], 'breeze'],
   ['study', ['focus'], 'Memory & Learning Journey', 1800, [[0, 205], [900, 238], [1800, 210]], [[0, 10], [500, 15], [1200, 7], [1800, 10]], 'pink'],
+  ['nature-6hz', ['sleep', 'mind'], 'Quiet Rain · 6 Hz Journey', 600, [[0, 403], [300, 399], [600, 403]],
+    [[0, 6], [600, 6]], 'nature-rain'],
 ].map(([id, categories, name, duration, centre, beat, background]) => ({
   id: 'journey-' + id,
   session: {
     name, categories, mode: 'binaural', waveform: 'sine', background, cutoff: 2300, fadeSeconds: 5,
-    journey: { duration, input: 'centre', tracks: { centre: points(centre), beat: points(beat) } },
+    journey: { duration, input: 'centre', tracks: { centre: points(centre), beat: points(beat),
+      ...(id === 'nature-6hz' ? { tone: points([[0, 28], [300, 22], [600, 28]]) } : {}) } },
   },
 }));
