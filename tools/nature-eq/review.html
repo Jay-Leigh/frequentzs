@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Nature Chord Review • FrequentZs</title>
+  <link rel="stylesheet" href="/review.css">
+  <script src="/review.js" type="module"></script>
+</head>
+<body>
+  <header><p>FrequentZs / Local audio workshop</p><h1>Nature chord review</h1></header>
+  <main>
+    <nav aria-label="Recordings" id="library"></nav>
+    <section id="editor" hidden>
+      <h2 id="title"></h2><p id="summary"></p>
+      <div class="players">
+
+        <label>Chord <audio id="chord" controls preload="none"></audio></label>
+      </div>
+      <p><a id="original-download" download>Save chord WAV</a></p>
+      <details><summary>Level-matched comparison</summary>
+        <div class="players"><label>Original <audio id="dry" controls preload="none"></audio></label><label>Matched chord <audio id="matched" controls preload="none"></audio></label></div>
+      </details>
+      <details id="fire-ab" hidden><summary>Previous vs. warmer fire · level matched</summary>
+        <div class="players"><label>Previous fire <audio id="fire-before" controls preload="none"></audio></label><label>Warmer fire <audio id="fire-after" controls preload="none"></audio></label></div>
+      </details>
+      <details id="loops" hidden><summary>Seamless loop auditions</summary>
+        <p id="loop-note"></p>
+        <label>Repeats and ending <audio id="loop-audio" controls preload="none"></audio></label>
+        <p><a id="loop-full" download>Save the verified 20-minute FLAC</a></p>
+      </details>
+      <form id="form">
+        <h3>Tune the chord</h3>
+        <p id="texture-field" hidden><label>Original fire texture <input id="texture" type="number" min="-48" max="12" step="0.5"> dB</label></p>
+        <div class="row"><label>Transpose <input id="transpose" type="number" min="-24" max="24" step="1" value="0"> semitones</label><button id="apply" type="button">Apply</button></div>
+        <div class="bands" id="bands"></div>
+        <div class="row"><button id="add" type="button">Add band</button><button id="reset" type="button">Reset</button><label>Output gain <input id="gain" type="number" min="-48" max="30" step="0.5"> dB</label></div>
+        <div class="row"><button class="primary" id="render">Render edit</button><button id="recipe" type="button">Save recipe</button><a id="download" download hidden>Save WAV</a></div>
+        <p id="status" role="status"></p>
+      </form>
+      <label id="edit-player" hidden>Edited preview <audio id="edit" controls preload="none"></audio></label>
+      <details><summary>Recording credits and detected peaks</summary><p id="credit"></p><p id="peaks"></p></details>
+    </section>
+    <p id="startup" role="status">Loading the local collection…</p>
+  </main>
+</body>
+</html>
