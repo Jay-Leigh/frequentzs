@@ -1,3 +1,4 @@
+import { prepareOutputCeiling } from './output-ceiling.mjs';
 import { prepareClips } from './audio-assets.mjs';
 import { AudioDeck } from './audio-deck.mjs';
 import { compilePlayback, normalisePlayback } from './presets.mjs';
@@ -92,6 +93,7 @@ export async function exportWav(session, from, length, { signal, status }) {
   status('Rendering the stereo mix…');
   const context = new Offline(2, frames, SAMPLE_RATE);
   const layers = await prepareClips(context, excerpt);
+  layers.ceilingReady = await prepareOutputCeiling(context);
   signal.throwIfAborted();
   const deck = new AudioDeck(() => {}, () => {});
   deck.context = context;
@@ -163,7 +165,8 @@ export async function exportFullWav(session, { signal, status }) {
       const deck = new AudioDeck(() => {}, () => {});
       deck.context = context;
       deck.buffers = buffers;
-      deck.play(config, plan, from / SAMPLE_RATE, layers, 0, true, end / SAMPLE_RATE);
+      const ceilingReady = await prepareOutputCeiling(context);
+      deck.play(config, plan, from / SAMPLE_RATE, { ...layers, ceilingReady }, 0, true, end / SAMPLE_RATE);
       const buffer = await context.startRendering();
       signal.throwIfAborted();
       await file.writer.write(pcm24(buffer.getChannelData(0), buffer.getChannelData(1), cursor - from, end - from));

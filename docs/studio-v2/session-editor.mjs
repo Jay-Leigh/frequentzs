@@ -1,3 +1,4 @@
+import { setupNatureEditor } from './nature-editor.mjs';
 import { JOURNEY_PRESETS, journeyToStages, stagesToJourney } from './journey.mjs';
 import { setupJourneyEditor } from './journey-ui.mjs';
 import { CATALOGUE, CHAKRA_PRESETS, FREQUENCY_FLOWS, LISTENING_PRESETS, REFERENCE_TONES, THETA_STUDY } from './catalogue.mjs';
@@ -164,6 +165,8 @@ export function setupEditor({ go, play, announce, pinButton, onSaved }) {
   for (const [select, options] of [[fields.mode, modeNames], [fields.background, BACKGROUNDS]]) {
     for (const [value, label] of Object.entries(options)) select.add(new Option(label, value));
   }
+
+  const natureEditor = setupNatureEditor(form);
 
   function readStages() {
     if (!stagesTarget.children.length) return stages;
@@ -656,10 +659,11 @@ export function setupEditor({ go, play, announce, pinButton, onSaved }) {
     mode = session?.mode ?? 'mono';
     frequencyView = session?.source === 'Frequency-flow reference' ? 'anchor' : 'centre';
     fields.title.value = session?.name ?? '';
-    setChoice(fields.background, session?.background ?? 'none');
+    setChoice(fields.background, session?.background ?? 'pink');
+    natureEditor.open(session);
     setChoice(fields.mode, mode);
     setChoice(fields.frequencyView, frequencyView);
-    fields.fadeSeconds.value = session?.fadeSeconds ?? 1;
+    fields.fadeSeconds.value = session?.fadeSeconds ?? 5;
     fields.repeats.value = session?.repeats ?? 1;
     fields.wavStart.value = 0;
     fields.wavLength.value = '';
@@ -690,6 +694,7 @@ export function setupEditor({ go, play, announce, pinButton, onSaved }) {
       cutoff, fadeSeconds: numeric(fields.fadeSeconds), source, note, categories,
       repeats: fields.repeats.valueAsNumber,
       ...voiceEditor.values(),
+      ...natureEditor.value(),
       ...(trajectory ? { journey: journeyEditor.value() } : { stages: stages.map(({ minutes, seconds, left, right, glide, enabled, name }, index) => ({
         seconds: durationFromParts(minutes, seconds), left, right,
         name,

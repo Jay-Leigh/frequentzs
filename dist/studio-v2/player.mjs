@@ -1,7 +1,9 @@
+import { natureAsset, soundRoutes } from './nature.mjs';
+import { prepareOutputCeiling } from './output-ceiling.mjs';
 import { JOURNEY_PRESETS } from './journey.mjs';
 import { beatSeries, frequencyReadout, journeyPlot } from './journey-ui.mjs';
 import { AudioDeck } from './audio-deck.mjs';
-import { prepareClips } from './audio-assets.mjs';
+import { prepareAmbience, prepareClips, prepareNatureClip } from './audio-assets.mjs';
 import { CATALOGUE, CHAKRA_PRESETS, FREQUENCY_FLOWS, LISTENING_PRESETS } from './catalogue.mjs';
 import { setupEditor } from './session-editor.mjs';
 import { setupScope } from './scope.mjs';
@@ -510,9 +512,10 @@ function renderPlayer() {
       ? 'Programmed pitch over time' : 'Programmed audio beat over time');
     journeyGraph.set(singleTone ? plan.trajectory.left : beatSeries(plan.trajectory), plan.duration, { banded: !singleTone });
   }
-  const background = plan.background === 'none' ? '' : BACKGROUNDS[plan.background];
+  const backgroundProgrammed = !!plan.soundChanges?.some(change => change.background);
+  const background = backgroundProgrammed ? 'Programmed background' : plan.background === 'none' ? '' : BACKGROUNDS[plan.background];
   const requiresStereo = config.session?.mode === 'binaural' || !config.session && config.id !== 'sound-only';
-  $('#mix-label').textContent = [mode === 'ambience' ? '' : modeNames[mode], background, plan.voice && 'Voice',
+  $('#mix-label').textContent = [plan.natureTone || plan.soundChanges?.some(change => change.tone && change.tone !== 'sine') ? 'Nature chord' : mode === 'ambience' ? '' : modeNames[mode], background, plan.voice && 'Voice',
     requiresStereo && mode === 'ambience' && 'Headphones for binaural'].filter(Boolean).join(' · ') || 'Background off';
   const note = $('#playback-note');
   note.textContent = config.session?.note ?? '';
@@ -526,10 +529,11 @@ function renderPlayer() {
   iconControl(miniToggle, playing ? 'pause' : 'play', showOutputChoices ? action : action + ' playback');
   fallback.hidden = !showOutputChoices || (!background && !plan.voice);
   backgroundFile.hidden = backgroundFile.disabled = !plan.ambience;
-  backgroundSound.disabled = state === 'starting';
+  backgroundSound.disabled = state === 'starting' || backgroundProgrammed;
   setChoice(backgroundSound, plan.background);
   volume.disabled = state === 'starting' || !background;
-  $('#tone-level-field').hidden = $('#tuning-fields').hidden = mode === 'ambience';
+  $('#tone-level-field').hidden = !hasTones(config);
+  $('#tuning-fields').hidden = mode === 'ambience' || soundRoutes(plan, 'tone').every(route => route.id !== 'sine');
   $('#voice-level-field').hidden = !plan.voice;
   $('#tune-difference-field').hidden = mode === 'mono';
   $('#apply-tuning').disabled = state !== 'playing';
@@ -669,6 +673,7 @@ async function begin(seekFrom) {
     }
     const session = active;
     session.clips ??= await prepareClips(deck.context, session.plan);
+    session.clips.ceilingReady = await prepareOutputCeiling(deck.context);
     if (currentRequest !== request) return;
     const plan = session.end === session.plan.duration ? session.plan : {
       ...session.plan, duration: session.end, fadeStart: Math.min(session.plan.fadeStart, session.end - 2),
@@ -712,7 +717,7 @@ function start(candidate, source, preview = false, fromQueue = false, showPlayer
   const config = normalisePlayback(candidate);
   if (!config) return;
   let plan = compilePlayback(config);
-  if (!hasTones(config) && plan.background === 'none' && !plan.voice) {
+  if (!hasTones(config) && plan.background === 'none' && !plan.voice && !plan.soundChanges?.some(change => change.background && change.background !== 'none')) {
     if (preview) throw Error('Choose Headphones to preview a binaural session with no background sound.');
     announce('Choose Headphones to play this session.');
     return;
@@ -959,15 +964,31 @@ fallback.addEventListener('click', () => {
   void begin();
   stop.focus();
 });
-backgroundSound.addEventListener('change', () => {
+let backgroundRequest = 0;
+backgroundSound.addEventListener('change', async () => {
   if (!active || active.state === 'starting') return;
+  const session = active;
+  const choice = ++backgroundRequest;
   const sound = backgroundSound.value;
-  if (active.state === 'playing' && !deck.setBackground(sound)) {
-    setChoice(backgroundSound, active.plan.background);
-    return;
+  try {
+    const ambience = sound === 'file' && session.plan.ambience
+      ? session.clips?.ambience ?? await prepareAmbience(deck.context, session.plan.ambience)
+      : undefined;
+    const asset = natureAsset(sound);
+    if (asset && session.clips) await prepareNatureClip(deck.context, asset, session.clips.nature);
+    if (active !== session || choice !== backgroundRequest) return;
+    if (session.state === 'playing' && !deck.setBackground(sound, true, ambience)) {
+      setChoice(backgroundSound, session.plan.background);
+      return;
+    }
+    if (ambience && session.clips) session.clips.ambience = ambience;
+    session.plan.background = sound;
+    renderPlayer();
+  } catch {
+    if (active !== session || choice !== backgroundRequest) return;
+    setChoice(backgroundSound, session.plan.background);
+    announce(sound === 'file' ? 'That background file could not be loaded. Reattach it in the editor.' : 'That nature background could not be loaded.');
   }
-  active.plan.background = sound;
-  renderPlayer();
 });
 volume.addEventListener('input', () => {
   if (!active) return;
